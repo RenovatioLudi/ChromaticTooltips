@@ -178,11 +178,12 @@ public final class Tooltips {
         return new TooltipRequest(null, fluid, new TooltipLines(rest), null);
     }
 
-    /** The mod name has its own section; a second one, as recipe viewers add it, would repeat it. */
+    /**
+     * The mod name has its own section, so the one a recipe viewer adds is dropped. As in GTNH, turning the
+     * section off leaves no mod name at all.
+     */
     private static void removeModName(List<Object> lines, String modName) {
-        if (Config.modInfo.isEnabled()) {
-            lines.removeIf(line -> line instanceof String text && plain(text).equals(modName));
-        }
+        lines.removeIf(line -> line instanceof String text && plain(text).equals(modName));
     }
 
     /**
@@ -281,8 +282,11 @@ public final class Tooltips {
             information,
             new ItemTarget.Parts(modifiers, unbreakable, enchantments));
         removeModName(context, target.modName());
-        // NEI adds its line while the game builds the tooltip, so it counts as the item's own.
-        removeModName(information, target.modName());
+        // NEI adds its line while the game builds the tooltip, so it counts as the item's own. Only a blue
+        // italic one goes, since an item's lore may spell the same word.
+        final String modName = target.modName();
+        information.removeIf(line -> line instanceof String text && text.contains("§9") && text.contains("§o")
+            && plain(text).equals(modName));
 
         return new TooltipRequest(null, target, new TooltipLines(context), null);
     }
