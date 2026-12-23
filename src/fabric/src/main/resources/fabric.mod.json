@@ -8,6 +8,7 @@
   "license": "${mod_license}",
   "environment": "client",
   "entrypoints": {
+    "jei_mod_plugin": ["gtnhqol.chromatictooltips.jei.ChromaticJeiPlugin"],
     "client": ["gtnhqol.chromatictooltips.fabric.FabricClient"]
   },
   "mixins": [

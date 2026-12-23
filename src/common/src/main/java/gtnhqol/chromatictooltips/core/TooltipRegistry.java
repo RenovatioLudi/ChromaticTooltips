@@ -41,6 +41,8 @@ public final class TooltipRegistry {
     private static final List<Map.Entry<Pattern, LineConverter>> lineConverters = new ArrayList<>();
     /** May edit the list of lines before they become components. */
     public static final List<BiConsumer<TooltipTarget, List<Object>>> lineListeners = new ArrayList<>();
+    /** Fills the hotkey list (key name to what it does) shown while Alt is held. */
+    public static final List<BiConsumer<TooltipTarget, Map<String, String>>> hotkeyListeners = new ArrayList<>();
     /** May edit a context's sections after the enrichers ran. */
     public static final List<Consumer<TooltipContext>> contextListeners = new ArrayList<>();
 

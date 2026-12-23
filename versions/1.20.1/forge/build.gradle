@@ -34,6 +34,9 @@ legacyForge {
 }
 
 dependencies {
+    // JEI API (also served by NEI Rewrite), optional and not bundled
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"
 }
 
 // Fills ${...} in mods.toml from gradle.properties

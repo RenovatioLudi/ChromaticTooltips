@@ -3,9 +3,13 @@ package gtnhqol.chromatictooltips.client;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import gtnhqol.chromatictooltips.ChromaticTooltips;
+import gtnhqol.chromatictooltips.core.Config;
+import gtnhqol.chromatictooltips.core.EnchantmentData;
+import gtnhqol.chromatictooltips.core.ItemStats;
 import gtnhqol.chromatictooltips.core.TooltipHandler;
 import gtnhqol.chromatictooltips.core.TooltipLines;
 import gtnhqol.chromatictooltips.core.TooltipRequest;
@@ -30,6 +34,10 @@ public final class Tooltips {
 
     private static final Pattern CODES = Pattern.compile("§#[0-9a-fA-F]{6}|§.");
     private static final Set<String> ADVANCED_KEYS = Set.of("item.durability", "item.nbt_tags", "item.components");
+
+    /** Filled in by the recipe viewer plugin: the item and the fluid it shows under the mouse. */
+    public static Supplier<ItemStack> viewerItem = () -> ItemStack.EMPTY;
+    public static Supplier<FluidTarget> viewerFluid = () -> null;
 
     private static java.lang.reflect.Field textField;
     private static boolean failed = false;
@@ -97,6 +105,25 @@ public final class Tooltips {
             }
         }
 
+        // What a recipe viewer lists is not in a slot, and its tooltips do not always say which item they are for.
+        if (verify || stack == null || stack.isEmpty()) {
+            final ItemStack listed = viewerItem.get();
+
+            if (!listed.isEmpty()) {
+                final List<Component> built = Screen.getTooltipFromItem(Minecraft.getInstance(), listed);
+
+                if (isName(textOf(lines.get(0)), listed, built)) {
+                    return itemRequest(lines, listed, true, built);
+                }
+            }
+
+            final FluidTarget fluid = viewerFluid.get();
+
+            if (fluid != null && lines.get(0) instanceof String first && plain(first).equals(fluid.name())) {
+                return fluidRequest(lines, fluid);
+            }
+        }
+
         return new TooltipRequest(null, TooltipTarget.EMPTY, new TooltipLines(lines), null);
     }
 
@@ -141,9 +168,23 @@ public final class Tooltips {
             && line.getString().equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 
+    private static TooltipRequest fluidRequest(List<Object> lines, FluidTarget fluid) {
+        final List<Object> rest = new ArrayList<>(lines.subList(1, lines.size()));
+        removeModName(rest, fluid.modName());
+        return new TooltipRequest(null, fluid, new TooltipLines(rest), null);
+    }
+
+    /** The mod name has its own section; a second one, as recipe viewers add it, would repeat it. */
+    private static void removeModName(List<Object> lines, String modName) {
+        if (Config.modInfo.isEnabled()) {
+            lines.removeIf(line -> line instanceof String text && plain(text).equals(modName));
+        }
+    }
+
     /**
      * Splits the lines into the item's own (what the game builds for the stack, pictures included) and those the
-     * screen or other mods put around them.
+     * screen or other mods put around them. Attribute, enchantment and unbreakable lines become data for their
+     * sections instead.
      */
     private static TooltipRequest itemRequest(List<Object> lines, ItemStack stack, boolean named,
         List<Component> built) {
@@ -152,12 +193,53 @@ public final class Tooltips {
 
         final List<String> own = new ArrayList<>();
         final List<String> hidden = new ArrayList<>();
+        final List<ItemData.Enchanted> enchanted = new ArrayList<>(ItemData.enchantments(stack));
+        final List<ItemStats.Modifier> modifiers = new ArrayList<>();
+        final List<EnchantmentData> enchantments = new ArrayList<>();
+        boolean unbreakable = false;
+        boolean inModifiers = false;
+        boolean mainHand = false;
 
         for (int i = 1; i < built.size(); i++) {
-            final String line = legacy(built.get(i));
+            final Component component = built.get(i);
+            final String line = legacy(component);
+            final String text = plain(line);
+            final TranslatableContents header = ItemData.translated(component, "item.modifiers.");
+            final TranslatableContents attribute = inModifiers
+                ? ItemData.translated(component, "attribute.modifier.")
+                : null;
+            final ItemStats.Modifier modifier = attribute == null ? null
+                : ItemData.modifier(attribute, stack, mainHand);
 
-            if (isHidden(built.get(i), stack)) {
-                hidden.add(plain(line));
+            if (header != null) {
+                inModifiers = true;
+                mainHand = header.getKey().endsWith("mainhand") || header.getKey().endsWith(".hand");
+                hidden.add(text);
+                // The empty line the game puts above the block goes with it.
+                if (!own.isEmpty() && own.get(own.size() - 1).isEmpty()) {
+                    hidden.add(own.remove(own.size() - 1));
+                }
+                continue;
+            }
+
+            if (modifier != null) {
+                if (!modifiers.contains(modifier)) modifiers.add(modifier);
+                hidden.add(text);
+                continue;
+            }
+            inModifiers = false;
+
+            final ItemData.Enchanted enchantment = find(enchanted, component.getString());
+
+            if (enchantment != null) {
+                enchanted.remove(enchantment);
+                enchantments.add(enchantment.data());
+                hidden.add(text);
+            } else if (ItemData.translated(component, "item.unbreakable") != null) {
+                unbreakable = true;
+                hidden.add(text);
+            } else if (isHidden(component, stack)) {
+                hidden.add(text);
             } else {
                 own.add(line);
             }
@@ -188,7 +270,21 @@ public final class Tooltips {
             }
         }
 
-        return new TooltipRequest(null, new ItemTarget(stack, name, information), new TooltipLines(context), null);
+        final ItemTarget target = new ItemTarget(
+            stack,
+            name,
+            information,
+            new ItemTarget.Parts(modifiers, unbreakable, enchantments));
+        removeModName(context, target.modName());
+
+        return new TooltipRequest(null, target, new TooltipLines(context), null);
+    }
+
+    private static ItemData.Enchanted find(List<ItemData.Enchanted> enchanted, String line) {
+        for (ItemData.Enchanted candidate : enchanted) {
+            if (candidate.line().equals(line)) return candidate;
+        }
+        return null;
     }
 
     /** The legacy string of a plain text line, or null for any other part. */

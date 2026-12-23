@@ -7,6 +7,16 @@ import gtnhqol.chromatictooltips.ChromaticTooltips;
 import gtnhqol.chromatictooltips.client.Gathered;
 import gtnhqol.chromatictooltips.client.Tooltips;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fml.ModList;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.api.distmarker.Dist;
@@ -65,6 +75,43 @@ public final class ForgeEntry {
             MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ScreenEvent.Render.Post.class, e -> {
                 if (e.getScreen() == Tooltips.screen()) ChromaticTooltips.drawTooltips(e.getGuiGraphics());
             });
+        }
+
+        @Override
+        public String modName(String namespace) {
+            return ModList.get()
+                    .getModContainerById(namespace)
+                    .map(mod -> mod.getModInfo().getDisplayName())
+                    .orElse("Minecraft");
+        }
+
+        @Override
+        public Slot hoveredSlot(Screen screen) {
+            return screen instanceof AbstractContainerScreen<?> container ? container.getSlotUnderMouse() : null;
+        }
+
+        @Override
+        public ChromaticTooltips.ContainedFluid fluidIn(ItemStack stack) {
+            ItemStack single = stack.copy();
+            single.setCount(1);
+            var fluid = FluidUtil.getFluidContained(single).orElse(null);
+            if (fluid == null || fluid.isEmpty()) return null;
+            return new ChromaticTooltips.ContainedFluid(fluid.getFluid(), fluid.getAmount());
+        }
+
+        @Override
+        public int fluidTint(Fluid fluid) {
+            return IClientFluidTypeExtensions.of(fluid).getTintColor() & 0xFFFFFF;
+        }
+
+        @Override
+        public int burnTime(ItemStack stack) {
+            return ForgeHooks.getBurnTime(stack, null);
+        }
+
+        @Override
+        public int itemTint(ItemStack stack, int tintIndex) {
+            return Minecraft.getInstance().getItemColors().getColor(stack, tintIndex);
         }
 
         @Override

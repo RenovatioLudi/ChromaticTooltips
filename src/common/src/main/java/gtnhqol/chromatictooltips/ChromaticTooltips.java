@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 
+import gtnhqol.chromatictooltips.client.ItemPalette;
 import gtnhqol.chromatictooltips.client.McCanvas;
 import gtnhqol.chromatictooltips.client.McFont;
 import gtnhqol.chromatictooltips.client.McScreen;
@@ -18,9 +19,22 @@ import gtnhqol.chromatictooltips.core.TextUtil;
 import gtnhqol.chromatictooltips.core.TooltipHandler;
 import gtnhqol.chromatictooltips.core.TooltipRegistry;
 import gtnhqol.chromatictooltips.core.enricher.ContextInfoEnricher;
+import gtnhqol.chromatictooltips.core.enricher.EnchantmentEnricher;
+import gtnhqol.chromatictooltips.core.enricher.FluidInfoEnricher;
+import gtnhqol.chromatictooltips.core.enricher.HotkeyEnricher;
+import gtnhqol.chromatictooltips.core.enricher.ItemStatsEnricher;
+import gtnhqol.chromatictooltips.core.enricher.KeyboardModifierEnricher;
+import gtnhqol.chromatictooltips.core.enricher.ModInfoEnricher;
+import gtnhqol.chromatictooltips.core.enricher.OreDictionaryEnricher;
+import gtnhqol.chromatictooltips.core.enricher.StackSizeEnricher;
 import gtnhqol.chromatictooltips.core.enricher.ItemInfoEnricher;
 import gtnhqol.chromatictooltips.core.enricher.TitleEnricher;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.Minecraft;
 //#if <=1.21.1
 import net.minecraft.client.gui.GuiGraphics;
@@ -66,7 +80,37 @@ public final class ChromaticTooltips {
         default boolean hasModifier(KeyMapping key) {
             return false;
         }
+
+        String modName(String namespace);
+
+        /** The slot under the mouse, or null. */
+        Slot hoveredSlot(Screen screen);
+
+        /** The fluid one of these items holds, or null. */
+        default ContainedFluid fluidIn(ItemStack stack) {
+            return null;
+        }
+
+        /** The color a fluid's gray texture is multiplied by. */
+        default int fluidTint(Fluid fluid) {
+            // The game colors water by biome; this is its usual blue.
+            final String id = BuiltInRegistries.FLUID.getKey(fluid).toString();
+            return "minecraft:water".equals(id) || "minecraft:flowing_water".equals(id) ? 0x3F76E4 : 0xFFFFFF;
+        }
+        //#if <=26.2
+
+        /** Ticks the item burns in a furnace. */
+        int burnTime(ItemStack stack);
+        //#endif
+        //#if <=1.21.1
+
+        /** The color layer tintIndex of the item's model is multiplied by. */
+        int itemTint(ItemStack stack, int tintIndex);
+        //#endif
     }
+
+    /** @param amount in millibuckets */
+    public record ContainedFluid(Fluid fluid, long amount) {}
 
     private static Platform platform;
     private static KeyMapping nextPage;
@@ -96,9 +140,23 @@ public final class ChromaticTooltips {
 
         TooltipHandler.getThemeManager().setPackSource(() -> ThemePacks.list(platform::isModPack));
 
+        // The original's order, which is also the order of the sections.
         TooltipRegistry.addEnricher(new TitleEnricher());
+        TooltipRegistry.addEnricher(new KeyboardModifierEnricher());
+        TooltipRegistry.addEnricher(new ItemStatsEnricher(true));
+        TooltipRegistry.addEnricher(new StackSizeEnricher());
+        TooltipRegistry.addEnricher(new HotkeyEnricher());
         TooltipRegistry.addEnricher(new ItemInfoEnricher());
+        TooltipRegistry.addEnricher(new FluidInfoEnricher());
+        TooltipRegistry.addEnricher(new EnchantmentEnricher());
+        TooltipRegistry.addEnricher(new ItemStatsEnricher(false));
+        TooltipRegistry.addEnricher(new OreDictionaryEnricher());
         TooltipRegistry.addEnricher(new ContextInfoEnricher());
+        TooltipRegistry.addEnricher(new ModInfoEnricher());
+    }
+
+    public static Platform platform() {
+        return platform;
     }
 
     private static String keyName(KeyMapping key) {
@@ -110,6 +168,7 @@ public final class ChromaticTooltips {
         ConfigFile.load(platform.configDir().resolve(MODID + ".cfg"));
         TextUtil.reloadBlacklistPatterns();
         Textures.clear();
+        ItemPalette.clear();
         TooltipHandler.reload();
     }
 

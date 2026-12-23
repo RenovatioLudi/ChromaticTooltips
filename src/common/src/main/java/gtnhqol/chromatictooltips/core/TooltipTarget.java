@@ -47,6 +47,56 @@ public interface TooltipTarget {
         return 0;
     }
 
+    default int maxStackSize() {
+        return 64;
+    }
+
+    /** All items like this one in the inventory of the hovered slot, or -1 when no slot is hovered. */
+    default long containerAmount() {
+        return -1;
+    }
+
+    default boolean isFluidContainer() {
+        return false;
+    }
+
+    /** Fluid in one container, in millibuckets. */
+    default long fluidAmount() {
+        return 0;
+    }
+
+    /** The attribute modifiers the item shows. */
+    default List<ItemStats.Modifier> modifiers() {
+        return List.of();
+    }
+
+    default boolean unbreakable() {
+        return false;
+    }
+
+    /** {uses left, uses in all}, or null when the item does not wear out the usual way. */
+    default int[] durability() {
+        return null;
+    }
+
+    /** Ticks the item burns in a furnace. */
+    default int burnTime() {
+        return 0;
+    }
+
+    default ItemStats.Food food() {
+        return null;
+    }
+
+    default List<EnchantmentData> enchantments() {
+        return List.of();
+    }
+
+    /** The name of the mod that adds the item or fluid. */
+    default String modName() {
+        return "Minecraft";
+    }
+
     /** "modid:path" of the item or fluid. */
     default String registryName() {
         return "";
@@ -54,6 +104,11 @@ public interface TooltipTarget {
 
     /** Names that "$..." filters look through. */
     default List<String> oreNames() {
+        return List.of();
+    }
+
+    /** The tags as the Ctrl list shows them. */
+    default List<String> tagNames() {
         return List.of();
     }
 

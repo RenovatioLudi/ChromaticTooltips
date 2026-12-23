@@ -2,10 +2,17 @@ package gtnhqol.chromatictooltips.client;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
+import gtnhqol.chromatictooltips.ChromaticTooltips;
 import gtnhqol.chromatictooltips.core.Config;
+import gtnhqol.chromatictooltips.core.EnchantmentData;
+import gtnhqol.chromatictooltips.core.ItemStats;
 import gtnhqol.chromatictooltips.core.TooltipTarget;
+import gtnhqol.chromatictooltips.core.color.TooltipPalette;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 //#if >=1.21.1
@@ -17,18 +24,143 @@ import net.minecraft.world.item.MapItem;
 /** The hovered item. */
 public final class ItemTarget implements TooltipTarget {
 
+    /** What the hook read out of the game's own lines; the lines themselves are not shown again. */
+    record Parts(List<ItemStats.Modifier> modifiers, boolean unbreakable, List<EnchantmentData> enchantments) {
+
+        static final Parts NONE = new Parts(List.of(), false, List.of());
+    }
+
     private final ItemStack stack;
     private final String displayName;
     private final List<Object> information;
+    private final Parts parts;
+    private List<String> tags;
 
-    public ItemTarget(ItemStack stack, String displayName, List<Object> information) {
+    ItemTarget(ItemStack stack, String displayName, List<Object> information, Parts parts) {
         this.stack = stack.copy();
         this.displayName = displayName;
         this.information = information;
+        this.parts = parts;
     }
 
     public ItemStack stack() {
         return this.stack;
+    }
+
+    @Override
+    public List<ItemStats.Modifier> modifiers() {
+        return this.parts.modifiers();
+    }
+
+    @Override
+    public boolean unbreakable() {
+        return this.parts.unbreakable();
+    }
+
+    @Override
+    public List<EnchantmentData> enchantments() {
+        return this.parts.enchantments();
+    }
+
+    @Override
+    public int[] durability() {
+        return ItemData.durability(this.stack);
+    }
+
+    @Override
+    public int burnTime() {
+        //#if <=26.2
+        return ChromaticTooltips.platform().burnTime(this.stack);
+        //#else
+        return ItemData.burnTime(this.stack);
+        //#endif
+    }
+
+    @Override
+    public ItemStats.Food food() {
+        return ItemData.food(this.stack);
+    }
+
+    @Override
+    public int maxStackSize() {
+        return this.stack.getMaxStackSize();
+    }
+
+    @Override
+    public long containerAmount() {
+        final var screen = Tooltips.screen();
+
+        if (!(screen instanceof AbstractContainerScreen<?> container)) return -1;
+
+        final Slot hovered = ChromaticTooltips.platform().hoveredSlot(screen);
+        if (hovered == null || !hovered.hasItem()) return -1;
+
+        long amount = 0;
+        for (Slot slot : container.getMenu().slots) {
+            if (slot.container == hovered.container && slot.hasItem() && sameData(this.stack, slot.getItem())) {
+                amount += slot.getItem().getCount();
+            }
+        }
+        return amount == 0 ? -1 : amount;
+    }
+
+    private static boolean sameData(ItemStack a, ItemStack b) {
+        //#if >=1.21.1
+        return ItemStack.isSameItemSameComponents(a, b);
+        //#else
+        return ItemStack.isSameItemSameTags(a, b);
+        //#endif
+    }
+
+    @Override
+    public boolean isFluidContainer() {
+        return ChromaticTooltips.platform().fluidIn(this.stack) != null;
+    }
+
+    @Override
+    public long fluidAmount() {
+        final var fluid = ChromaticTooltips.platform().fluidIn(this.stack);
+        return fluid == null ? 0 : fluid.amount();
+    }
+
+    @Override
+    public List<String> tagNames() {
+        if (this.tags == null) this.tags = ItemData.tagNames(this.stack);
+        return this.tags;
+    }
+
+    @Override
+    public List<String> oreNames() {
+        return ItemData.oreNames(tagNames());
+    }
+
+    @Override
+    public String tagValue(String[] path) {
+        return ItemData.tagValue(this.stack, path);
+    }
+
+    @Override
+    public String modName() {
+        return ChromaticTooltips.platform()
+            .modName(BuiltInRegistries.ITEM.getKey(this.stack.getItem()).getNamespace());
+    }
+
+    /** A container takes the colors of the fluid in it. */
+    @Override
+    public Supplier<TooltipPalette> paletteSource() {
+        final var fluid = ChromaticTooltips.platform().fluidIn(this.stack);
+
+        if (fluid != null) {
+            return ItemPalette.fluid(
+                BuiltInRegistries.FLUID.getKey(fluid.fluid()).toString(),
+                ChromaticTooltips.platform().fluidTint(fluid.fluid()));
+        }
+
+        //#if <=1.21.1
+        return ItemPalette.item(this.stack, index -> ChromaticTooltips.platform().itemTint(this.stack, index));
+        //#else
+        return ItemPalette.item(this.stack, index -> 0xFFFFFF);
+        //#endif
     }
 
     @Override
@@ -90,7 +222,8 @@ public final class ItemTarget implements TooltipTarget {
         //#else
         return other instanceof ItemTarget item && ItemStack.isSameItemSameTags(this.stack, item.stack)
         //#endif
-            && this.information.equals(item.information) && this.displayName.equals(item.displayName);
+            && this.information.equals(item.information) && this.displayName.equals(item.displayName)
+            && this.parts.equals(item.parts);
     }
 
     @Override

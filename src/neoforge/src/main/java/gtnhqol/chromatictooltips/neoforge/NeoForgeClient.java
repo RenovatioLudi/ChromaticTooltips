@@ -7,8 +7,24 @@ import gtnhqol.chromatictooltips.ChromaticTooltips;
 import gtnhqol.chromatictooltips.client.Gathered;
 import gtnhqol.chromatictooltips.client.Tooltips;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.fml.ModList;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+//#if 26.1.2 26.2
+import net.minecraft.client.Minecraft;
+//#elif 1.21.1
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.material.Fluid;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.fluids.FluidUtil;
+//#endif
+//#if >=26.1.2
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+//#endif
 //#if >=26.1.2
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
@@ -84,6 +100,65 @@ public final class NeoForgeClient implements ChromaticTooltips.Platform {
         });
     }
 
+    @Override
+    public String modName(String namespace) {
+        return ModList.get()
+                .getModContainerById(namespace)
+                .map(mod -> mod.getModInfo().getDisplayName())
+                .orElse("Minecraft");
+    }
+
+    @Override
+    public Slot hoveredSlot(Screen screen) {
+        if (!(screen instanceof AbstractContainerScreen<?> container)) return null;
+
+        //#if <=1.21.1
+        return container.getSlotUnderMouse();
+        //#elif <=26.3
+        return container.getHoveredSlot();
+        //#else
+        return container.getRawHoveredSlot();
+        //#endif
+    }
+
+    @Override
+    public ChromaticTooltips.ContainedFluid fluidIn(ItemStack stack) {
+        ItemStack single = stack.copy();
+        single.setCount(1);
+        //#if <=1.21.1
+        var fluid = FluidUtil.getFluidContained(single).orElse(null);
+        if (fluid == null || fluid.isEmpty()) return null;
+        //#else
+        var fluid = FluidUtil.getFirstStackContained(single);
+        if (fluid.isEmpty()) return null;
+        //#endif
+        return new ChromaticTooltips.ContainedFluid(fluid.getFluid(), fluid.getAmount());
+    }
+
+    //#if <=1.21.1
+    @Override
+    public int fluidTint(Fluid fluid) {
+        return IClientFluidTypeExtensions.of(fluid).getTintColor() & 0xFFFFFF;
+    }
+
+    @Override
+    public int burnTime(ItemStack stack) {
+        return stack.getBurnTime(null);
+    }
+
+    @Override
+    public int itemTint(ItemStack stack, int tintIndex) {
+        return Minecraft.getInstance().getItemColors().getColor(stack, tintIndex);
+    }
+
+    //#elif <=26.2
+    @Override
+    public int burnTime(ItemStack stack) {
+        var level = Minecraft.getInstance().level;
+        return level == null ? 0 : stack.getBurnTime(null, level.fuelValues());
+    }
+
+    //#endif
     @Override
     public Path configDir() {
         return FMLPaths.CONFIGDIR.get();
