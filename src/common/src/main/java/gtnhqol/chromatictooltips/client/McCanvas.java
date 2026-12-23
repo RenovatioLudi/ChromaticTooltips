@@ -55,14 +55,24 @@ public final class McCanvas implements Env.Canvas {
 
     private McCanvas() {}
 
+    public boolean isDrawing() {
+        return this.graphics != null;
+    }
+
     /** Starts drawing above everything the screen drew. */
     //#if <=1.21.1
     public void begin(GuiGraphics target) {
         this.graphics = target;
         this.depth = 0;
         target.flush();
+        clearDepth();
         target.pose().pushPose();
         target.pose().translate(0, 0, 400);
+    }
+
+    /** 1.7.10 draws tooltips without the depth test: whatever comes later is on top. */
+    private static void clearDepth() {
+        RenderSystem.clear(256, Minecraft.ON_OSX);
     }
 
     public void end() {
@@ -264,6 +274,7 @@ public final class McCanvas implements Env.Canvas {
             //#if <=1.21.1
             this.graphics.renderItem(item.stack(), 0, 0);
             this.graphics.flush();
+            clearDepth();
             //#else
             this.graphics.item(item.stack(), 0, 0);
             //#endif
@@ -279,6 +290,7 @@ public final class McCanvas implements Env.Canvas {
         this.graphics.flush();
         part.renderImage(font, x, y, this.graphics);
         this.graphics.flush();
+        clearDepth();
         //#else
         part.extractText(this.graphics, font, x, y);
         part.extractImage(font, x, y, part.getWidth(font), part.getHeight(font), this.graphics);

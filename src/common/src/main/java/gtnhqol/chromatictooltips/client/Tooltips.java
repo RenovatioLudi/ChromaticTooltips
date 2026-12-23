@@ -2,10 +2,10 @@ package gtnhqol.chromatictooltips.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 import gtnhqol.chromatictooltips.ChromaticTooltips;
-import gtnhqol.chromatictooltips.core.TextUtil;
 import gtnhqol.chromatictooltips.core.TooltipHandler;
 import gtnhqol.chromatictooltips.core.TooltipLines;
 import gtnhqol.chromatictooltips.core.TooltipRequest;
@@ -14,11 +14,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
 /** Turns a tooltip the game is about to draw into a request for the layout code. */
 public final class Tooltips {
+
+    private static final Pattern CODES = Pattern.compile("§#[0-9a-fA-F]{6}|§.");
+    private static final Set<String> ADVANCED_KEYS = Set.of("item.durability", "item.nbt_tags", "item.components");
 
     private static java.lang.reflect.Field textField;
     private static boolean failed = false;
@@ -39,11 +46,11 @@ public final class Tooltips {
      * @return true when the vanilla tooltip must not be drawn.
      */
     public static boolean intercept(List<ClientTooltipComponent> parts, ItemStack stack, boolean verify) {
-        if (screen() == null || parts.isEmpty()) return false;
+        // A part of our own tooltip may draw a small tooltip of its own (a bundle's selected item).
+        if (screen() == null || parts.isEmpty() || McCanvas.INSTANCE.isDrawing()) return false;
 
         try {
-            TooltipHandler.drawHoveringText(request(parts, stack, verify));
-            return true;
+            return TooltipHandler.drawHoveringText(request(parts, stack, verify));
         } catch (Exception | StackOverflowError | LinkageError e) {
             if (!failed) {
                 failed = true;
@@ -55,76 +62,104 @@ public final class Tooltips {
 
     private static TooltipRequest request(List<ClientTooltipComponent> parts, ItemStack stack, boolean verify)
         throws ReflectiveOperationException {
-        final List<Object> lines = new ArrayList<>(parts.size());
+        List<Object> lines = new ArrayList<>(parts.size());
 
         for (ClientTooltipComponent part : parts) {
             final String text = textOf(part);
             lines.add(text != null ? text : new PartComponent(part));
         }
 
+        final List<Object> unwrapped = Gathered.unwrap(lines);
+        if (unwrapped != null) {
+            lines = unwrapped;
+        }
+
         if (stack != null && !stack.isEmpty()) {
-            final boolean named = lines.get(0) instanceof String first && sameText(first, stack);
+            final List<Component> built = Screen.getTooltipFromItem(Minecraft.getInstance(), stack);
+            final boolean named = lines.get(0) instanceof String first && isName(first, stack, built);
 
             if (named || !verify) {
-                return itemRequest(lines, stack, named);
+                return itemRequest(lines, stack, named, built);
             }
         }
 
         return new TooltipRequest(null, TooltipTarget.EMPTY, new TooltipLines(lines), null);
     }
 
-    private static boolean sameText(String line, ItemStack stack) {
-        return TextUtil.stripFormatting(line).equals(TextUtil.stripFormatting(stack.getHoverName().getString()));
+    /** A line without any formatting codes, those the game does not know included. */
+    static String plain(String line) {
+        return CODES.matcher(line).replaceAll("");
+    }
+
+    private static String legacy(FormattedText text) {
+        final String line = LegacyText.fromText(text);
+        return line != null ? line : text instanceof Component component ? component.getString() : "";
+    }
+
+    private static boolean isName(String line, ItemStack stack, List<Component> built) {
+        final String first = plain(line);
+        final String name = plain(stack.getHoverName().getString());
+
+        return first.equals(name) || first.startsWith(name + " ")
+            || !built.isEmpty() && first.equals(plain(legacy(built.get(0))));
+    }
+
+    /** A line of the game's own that the original never shows: the id, data counts, durability and map number. */
+    private static boolean isHidden(Component line, ItemStack stack) {
+        if (line.getContents() instanceof TranslatableContents translated) {
+            final String key = translated.getKey();
+            if (key.equals("filled_map.id")) return true;
+            if (Minecraft.getInstance().options.advancedItemTooltips && ADVANCED_KEYS.contains(key)) return true;
+        }
+
+        return Minecraft.getInstance().options.advancedItemTooltips
+            && line.getString().equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 
     /**
-     * Splits the lines into the item's own (what the game builds for the stack) and those the screen or other
-     * mods put around them.
+     * Splits the lines into the item's own (what the game builds for the stack, pictures included) and those the
+     * screen or other mods put around them.
      */
-    private static TooltipRequest itemRequest(List<Object> lines, ItemStack stack, boolean named) {
-        final List<String> own = new ArrayList<>();
+    private static TooltipRequest itemRequest(List<Object> lines, ItemStack stack, boolean named,
+        List<Component> built) {
+        final String name = named ? (String) lines.get(0)
+            : built.isEmpty() ? legacy(stack.getHoverName()) : legacy(built.get(0));
 
-        for (var line : Screen.getTooltipFromItem(Minecraft.getInstance(), stack)) {
-            own.add(Objects.toString(LegacyText.fromText(line), line.getString()));
+        final List<String> own = new ArrayList<>();
+        final List<String> hidden = new ArrayList<>();
+
+        for (int i = 1; i < built.size(); i++) {
+            final String line = legacy(built.get(i));
+
+            if (isHidden(built.get(i), stack)) {
+                hidden.add(plain(line));
+            } else {
+                own.add(line);
+            }
         }
 
-        final String name = named ? (String) lines.get(0)
-            : own.isEmpty() ? Objects.toString(LegacyText.fromText(stack.getHoverName()), "") : own.get(0);
-        if (!own.isEmpty()) own.remove(0);
-
-        final List<String> left = new ArrayList<>(own.stream().map(TextUtil::stripFormatting).toList());
+        final List<String> left = new ArrayList<>(own.stream().map(Tooltips::plain).toList());
+        final List<String> raw = new ArrayList<>(own);
         final List<Object> information = new ArrayList<>();
         final List<Object> context = new ArrayList<>();
-        // What is left of a line of the item's that the loader wrapped.
-        String rest = "";
 
         for (int i = named ? 1 : 0; i < lines.size(); i++) {
             final Object line = lines.get(i);
 
             if (!(line instanceof String text)) {
-                context.add(line);
+                information.add(line);
                 continue;
             }
 
-            final String plain = TextUtil.stripFormatting(text);
+            final String plain = plain(text);
+            final int index = left.indexOf(plain);
 
-            if (!rest.isEmpty() && !plain.isEmpty() && rest.startsWith(plain)) {
-                rest = rest.substring(plain.length()).stripLeading();
-                information.add(text);
-            } else if (left.remove(plain)) {
-                information.add(text);
-                rest = "";
-            } else {
-                final String whole = plain.isEmpty() ? null
-                    : left.stream().filter(candidate -> candidate.startsWith(plain + " ")).findFirst().orElse(null);
-
-                if (whole != null) {
-                    left.remove(whole);
-                    rest = whole.substring(plain.length()).stripLeading();
-                    information.add(text);
-                } else {
-                    context.add(text);
-                }
+            if (index >= 0) {
+                left.remove(index);
+                // The item's own string still has the codes the game drops while drawing.
+                information.add(raw.remove(index));
+            } else if (!hidden.remove(plain)) {
+                context.add(text);
             }
         }
 

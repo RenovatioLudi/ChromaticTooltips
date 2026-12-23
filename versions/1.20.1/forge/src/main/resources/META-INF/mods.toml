@@ -6,6 +6,8 @@ license="${mod_license}"
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
+# A client mod: a server without it is not marked incompatible.
+displayTest="IGNORE_ALL_VERSION"
 authors="${mod_authors}"
 description='''
 A client-side quality of life mod ported from GT New Horizons.

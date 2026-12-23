@@ -4,6 +4,7 @@ import java.nio.file.Path;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.chromatictooltips.ChromaticTooltips;
+import gtnhqol.chromatictooltips.client.Gathered;
 import gtnhqol.chromatictooltips.client.Tooltips;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.server.packs.PackResources;
@@ -24,6 +25,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderTooltipEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.common.NeoForge;
 
 /** The NeoForge entry point: a client-only mod (it does nothing on a dedicated server). */
@@ -69,6 +71,9 @@ public final class NeoForgeClient implements ChromaticTooltips.Platform {
         //#endif
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> ChromaticTooltips.onClientTick());
+        // Before the loader wraps them to the screen.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, RenderTooltipEvent.GatherComponents.class,
+                e -> Gathered.remember(e.getTooltipElements()));
         // Last, so that the lines other mods add are all there.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, RenderTooltipEvent.Pre.class, e -> {
             if (Tooltips.intercept(e.getComponents(), e.getItemStack(), false)) e.setCanceled(true);
@@ -89,6 +94,12 @@ public final class NeoForgeClient implements ChromaticTooltips.Platform {
         String id = pack.packId();
         return id.equals("mod_resources") || id.startsWith("mod/") || id.startsWith("mod:")
                 || pack.getClass().getName().startsWith("net.neoforged");
+    }
+
+    @Override
+    public boolean modifierHeld(KeyMapping key) {
+        KeyModifier modifier = key.getKeyModifier();
+        return modifier == KeyModifier.NONE || modifier.isActive(KeyConflictContext.GUI);
     }
 
     @Override

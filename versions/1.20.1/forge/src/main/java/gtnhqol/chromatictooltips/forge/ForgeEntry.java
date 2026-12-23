@@ -4,6 +4,7 @@ import java.nio.file.Path;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.chromatictooltips.ChromaticTooltips;
+import gtnhqol.chromatictooltips.client.Gathered;
 import gtnhqol.chromatictooltips.client.Tooltips;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.server.packs.PackResources;
@@ -14,6 +15,7 @@ import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderTooltipEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
+import net.minecraftforge.client.settings.KeyModifier;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -52,6 +54,9 @@ public final class ForgeEntry {
             MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
                 if (e.phase == TickEvent.Phase.END) ChromaticTooltips.onClientTick();
             });
+            // Before the loader wraps them to the screen.
+            MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, RenderTooltipEvent.GatherComponents.class,
+                    e -> Gathered.remember(e.getTooltipElements()));
             // Last, so that the lines other mods add are all there.
             MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, RenderTooltipEvent.Pre.class, e -> {
                 if (Tooltips.intercept(e.getComponents(), e.getItemStack(), false)) e.setCanceled(true);
@@ -72,6 +77,12 @@ public final class ForgeEntry {
             String id = pack.packId();
             return id.equals("mod_resources") || id.startsWith("mod:")
                     || pack.getClass().getName().startsWith("net.minecraftforge");
+        }
+
+        @Override
+        public boolean modifierHeld(KeyMapping key) {
+            KeyModifier modifier = key.getKeyModifier();
+            return modifier == KeyModifier.NONE || modifier.isActive(KeyConflictContext.GUI);
         }
 
         @Override

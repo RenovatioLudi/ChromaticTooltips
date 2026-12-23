@@ -56,6 +56,11 @@ public final class ChromaticTooltips {
         boolean isModPack(PackResources pack);
 
         InputConstants.Key boundKey(KeyMapping key);
+
+        /** Whether the Ctrl, Shift or Alt that Forge and NeoForge can add to a key binding is held. */
+        default boolean modifierHeld(KeyMapping key) {
+            return true;
+        }
     }
 
     private static Platform platform;
@@ -135,10 +140,14 @@ public final class ChromaticTooltips {
     }
 
     private static boolean isDown(KeyMapping mapping) {
-        if (mapping.isUnbound()) return false;
+        if (mapping.isUnbound() || !platform.modifierHeld(mapping)) return false;
         final InputConstants.Key key = platform.boundKey(mapping);
 
         if (key.getType() != InputConstants.Type.MOUSE) {
+            //#if <=26.2
+            // A key GLFW cannot name is bound by scan code, which cannot be polled.
+            if (key.getType() != InputConstants.Type.KEYSYM) return false;
+            //#endif
             return McScreen.isKeyDown(key.getValue());
         }
 

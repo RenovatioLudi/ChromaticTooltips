@@ -39,6 +39,8 @@ public final class TooltipHandler {
     private static boolean trackDelay = false;
     private static int[] lastMousePosition = null;
     private static boolean renderLastTooltip = false;
+    /** The last tooltip that could not be drawn, which the game then shows its own way. */
+    private static TooltipRequest failedRequest = null;
 
     private TooltipHandler() {}
 
@@ -49,6 +51,7 @@ public final class TooltipHandler {
     public static void reload() {
         themeManager.reloadThemes();
         tooltipCache.reset();
+        failedRequest = null;
     }
 
     /** The token that stands for the component inside a text line. */
@@ -68,15 +71,21 @@ public final class TooltipHandler {
         return request.mouse != null ? request.mouse : new int[] { Env.screen.mouseX(), Env.screen.mouseY() };
     }
 
-    public static void drawHoveringText(TooltipRequest request) {
+    /** False when this tooltip cannot be drawn here, so that the game's own should show. */
+    public static boolean drawHoveringText(TooltipRequest request) {
         if (request == null || !request.target.isItem() && !request.target.isFluid() && request.tooltip.isEmpty()) {
-            return;
+            return true;
+        }
+
+        if (failedRequest != null && request.sameSubjectAs(failedRequest)
+            && request.tooltip.equals(failedRequest.tooltip)) {
+            return false;
         }
 
         final long currentTime = Env.millis.getAsLong();
 
         if (Config.tooltipShowUpDelay > 0 && !handleTooltipShowDelay(request, currentTime)) {
-            return;
+            return true;
         }
 
         // FPS throttling
@@ -99,8 +108,15 @@ public final class TooltipHandler {
             tooltipCache.lastFrameTime = currentTime;
         }
 
+        if (tooltipCache.context == null) {
+            // It could not be built. Keep the delay timer running, or it would start again every frame.
+            trackDelay = true;
+            return false;
+        }
+
         lastMousePosition = mouseOf(request);
         renderLastTooltip = true;
+        return true;
     }
 
     private static TooltipContext createSafely(TooltipRequest request, TooltipContext previousContext) {
@@ -301,6 +317,8 @@ public final class TooltipHandler {
                 tooltipCache.context.drawAtMousePosition(lastMousePosition[0], lastMousePosition[1]);
             } catch (RuntimeException | StackOverflowError | LinkageError e) {
                 recover("draw", e);
+                failedRequest = tooltipCache.request;
+                tooltipCache.reset();
             }
             renderLastTooltip = false;
         } else {
