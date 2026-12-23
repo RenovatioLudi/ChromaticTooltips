@@ -1,5 +1,7 @@
 package gtnhqol.chromatictooltips.core;
 
+import java.util.Locale;
+
 public enum TooltipAlign {
 
     START,
@@ -7,7 +9,7 @@ public enum TooltipAlign {
     END;
 
     public static TooltipAlign fromString(String str) {
-        switch (str.toLowerCase()) {
+        switch (str.toLowerCase(Locale.ROOT)) {
             case "start":
             case "left":
             case "top":

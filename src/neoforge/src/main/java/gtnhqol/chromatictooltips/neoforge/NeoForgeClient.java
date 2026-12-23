@@ -137,6 +137,12 @@ public final class NeoForgeClient implements ChromaticTooltips.Platform {
 
     //#if <=1.21.1
     @Override
+    public String fluidTexture(Fluid fluid) {
+        var texture = IClientFluidTypeExtensions.of(fluid).getStillTexture();
+        return texture == null ? null : texture.toString();
+    }
+
+    @Override
     public int fluidTint(Fluid fluid) {
         return IClientFluidTypeExtensions.of(fluid).getTintColor() & 0xFFFFFF;
     }

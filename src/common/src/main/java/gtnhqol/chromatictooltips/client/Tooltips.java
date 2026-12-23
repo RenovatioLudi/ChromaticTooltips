@@ -198,20 +198,22 @@ public final class Tooltips {
         final List<EnchantmentData> enchantments = new ArrayList<>();
         boolean unbreakable = false;
         boolean inModifiers = false;
-        boolean mainHand = false;
 
         for (int i = 1; i < built.size(); i++) {
             final Component component = built.get(i);
             final String line = legacy(component);
             final String text = plain(line);
             final TranslatableContents header = ItemData.translated(component, "item.modifiers.");
+            // NeoForge lists what a merged line is made of below it, when Shift is held; the line has the total.
+            if (inModifiers && text.startsWith(" \u2507 ")) {
+                hidden.add(text);
+                continue;
+            }
             final TranslatableContents attribute = inModifiers ? ItemData.attributeLine(component) : null;
-            final ItemStats.Modifier modifier = attribute == null ? null
-                : ItemData.modifier(attribute, stack, mainHand);
+            final ItemStats.Modifier modifier = attribute == null ? null : ItemData.modifier(attribute);
 
             if (header != null) {
                 inModifiers = true;
-                mainHand = header.getKey().endsWith("mainhand") || header.getKey().endsWith(".hand");
                 hidden.add(text);
                 // The empty line the game puts above the block goes with it.
                 if (!own.isEmpty() && own.get(own.size() - 1).isEmpty()) {
@@ -222,11 +224,6 @@ public final class Tooltips {
 
             if (modifier != null) {
                 if (!modifiers.contains(modifier)) modifiers.add(modifier);
-                hidden.add(text);
-                continue;
-            }
-            // NeoForge lists what a merged line is made of below it, when Shift is held; the line has the total.
-            if (inModifiers && text.startsWith(" \u2507 ")) {
                 hidden.add(text);
                 continue;
             }

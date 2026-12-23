@@ -91,6 +91,20 @@ public final class ChromaticTooltips {
             return null;
         }
 
+        //#if <=1.21.1
+        /** The still texture of the fluid as "modid:block/name", or null to guess it from the fluid's id. */
+        default String fluidTexture(Fluid fluid) {
+            return null;
+        }
+
+        //#endif
+        //#if 1.20.1
+        /** What eating this stack restores, or null. Forge lets it differ from stack to stack. */
+        default net.minecraft.world.food.FoodProperties food(ItemStack stack) {
+            return stack.getItem().getFoodProperties();
+        }
+
+        //#endif
         /** The color a fluid's gray texture is multiplied by. */
         default int fluidTint(Fluid fluid) {
             // The game colors water by biome; this is its usual blue.

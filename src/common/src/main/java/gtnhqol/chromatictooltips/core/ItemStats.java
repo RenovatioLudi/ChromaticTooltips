@@ -158,7 +158,7 @@ public class ItemStats {
     }
 
     private static String duration(int ticks) {
-        if (ticks < 0 || ticks >= 32767) return "**:**";
+        if (ticks < 0) return "**:**";
 
         final int seconds = ticks / 20;
         return seconds / 60 + (seconds % 60 < 10 ? ":0" : ":") + seconds % 60;

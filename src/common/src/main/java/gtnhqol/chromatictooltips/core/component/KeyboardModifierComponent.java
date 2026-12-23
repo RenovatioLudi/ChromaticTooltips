@@ -1,5 +1,6 @@
 package gtnhqol.chromatictooltips.core.component;
 
+import java.util.Locale;
 import java.util.Arrays;
 import java.util.EnumSet;
 
@@ -29,7 +30,7 @@ public class KeyboardModifierComponent implements ITooltipComponent {
             if (this.supportedModifiers.contains(modifier)) {
                 final String state = this.activeModifier == modifier ? "active" : "inactive";
                 this.text += TextUtil.translate(
-                    "enricher.keyboard-modifier." + modifier.name().toLowerCase() + "." + state) + " ";
+                    "enricher.keyboard-modifier." + modifier.name().toLowerCase(Locale.ROOT) + "." + state) + " ";
             }
         }
 

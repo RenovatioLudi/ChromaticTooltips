@@ -3,6 +3,9 @@ package gtnhqol.chromatictooltips.client;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+//#if >=26.1.2
+import java.util.Objects;
+//#endif
 import java.util.function.Supplier;
 
 import gtnhqol.chromatictooltips.ChromaticTooltips;
@@ -152,9 +155,7 @@ public final class ItemTarget implements TooltipTarget {
         final var fluid = ChromaticTooltips.platform().fluidIn(this.stack);
 
         if (fluid != null) {
-            return ItemPalette.fluid(
-                BuiltInRegistries.FLUID.getKey(fluid.fluid()).toString(),
-                ChromaticTooltips.platform().fluidTint(fluid.fluid()));
+            return ItemPalette.fluid(fluid.fluid());
         }
 
         //#if <=1.21.1
@@ -214,6 +215,13 @@ public final class ItemTarget implements TooltipTarget {
     @Override
     public boolean sameSubject(TooltipTarget other) {
         if (!(other instanceof ItemTarget item) || !ItemStack.isSameItem(this.stack, item.stack)) return false;
+
+        //#if >=26.1.2
+        // A data pack can give one item several looks, as separate items or damage values did in 1.7.10.
+        if (!Objects.equals(this.stack.get(DataComponents.ITEM_MODEL), item.stack.get(DataComponents.ITEM_MODEL))) {
+            return false;
+        }
+        //#endif
 
         // As in the original, wear does not make it another item; what 1.7.10 kept in the damage value does.
         return this.stack.isDamageableItem() || variant().equals(item.variant());

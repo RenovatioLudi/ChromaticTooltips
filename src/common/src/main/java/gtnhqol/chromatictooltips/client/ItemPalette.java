@@ -13,12 +13,16 @@ import java.util.function.Supplier;
 
 import javax.imageio.ImageIO;
 
+import gtnhqol.chromatictooltips.ChromaticTooltips;
 import gtnhqol.chromatictooltips.core.color.ItemColors;
+import gtnhqol.chromatictooltips.core.color.PngPixels;
 import gtnhqol.chromatictooltips.core.color.TooltipPalette;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
 //#if >=26.1.2
 import java.lang.reflect.Field;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -64,15 +68,31 @@ public final class ItemPalette {
         return CACHE.computeIfAbsent(flat + " " + layers, key -> read(new ArrayList<>(layers), flat));
     }
 
-    /** Fluids are drawn with "block/<name>_still" by the game and by the mods that follow it. */
-    static Supplier<TooltipPalette> fluid(String id, int tint) {
-        return CACHE.computeIfAbsent("fluid " + id + " " + tint, key -> {
-            final int colon = id.indexOf(':');
-            final String namespace = id.substring(0, colon);
-            final String path = id.substring(colon + 1);
+    /** The colors of the still texture the game draws the fluid with. */
+    static Supplier<TooltipPalette> fluid(Fluid fluid) {
+        final String id = BuiltInRegistries.FLUID.getKey(fluid).toString();
+        //#if >=26.1.2
+        final var model = Minecraft.getInstance()
+            .getModelManager()
+            .getFluidStateModelSet()
+            .get(fluid.defaultFluidState());
+        final var source = model.tintSource();
+        final int color = source == null ? -1
+            : source.color(fluid.defaultFluidState().createLegacyBlock());
+        // Water answers "none" here, as its color depends on the biome.
+        final int tint = color == -1 ? ChromaticTooltips.platform().fluidTint(fluid) : color & 0xFFFFFF;
+        final String texture = model.stillMaterial().sprite().contents().name().toString();
+        //#else
+        final int tint = ChromaticTooltips.platform().fluidTint(fluid);
+        final String texture = ChromaticTooltips.platform().fluidTexture(fluid);
+        //#endif
 
-            for (String sprite : new String[] { "block/" + path + "_still", "block/" + path }) {
-                final List<int[]> frames = frames(namespace + ":" + sprite);
+        return CACHE.computeIfAbsent("fluid " + id + " " + texture + " " + tint, key -> {
+            final int colon = id.indexOf(':');
+            final String guess = id.substring(0, colon) + ":block/" + id.substring(colon + 1);
+
+            for (String sprite : new String[] { texture, guess + "_still", guess }) {
+                final List<int[]> frames = sprite == null ? null : frames(sprite);
                 if (frames != null) return ItemColors.fromFrames(frames, tint);
             }
             return ItemColors.fromColor(tint);
@@ -249,7 +269,7 @@ public final class ItemPalette {
             final List<int[]> frames = new ArrayList<>();
 
             for (int top = 0; top + height <= image.getHeight(); top += height) {
-                frames.add(image.getRGB(0, top, width, height, null, 0, width));
+                frames.add(PngPixels.argb(image, top, width, height));
             }
             return frames;
         } catch (Exception e) {

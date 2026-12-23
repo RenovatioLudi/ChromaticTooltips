@@ -100,6 +100,17 @@ public final class ForgeEntry {
         }
 
         @Override
+        public String fluidTexture(Fluid fluid) {
+            var texture = IClientFluidTypeExtensions.of(fluid).getStillTexture();
+            return texture == null ? null : texture.toString();
+        }
+
+        @Override
+        public net.minecraft.world.food.FoodProperties food(ItemStack stack) {
+            return stack.getFoodProperties(Minecraft.getInstance().player);
+        }
+
+        @Override
         public int fluidTint(Fluid fluid) {
             return IClientFluidTypeExtensions.of(fluid).getTintColor() & 0xFFFFFF;
         }

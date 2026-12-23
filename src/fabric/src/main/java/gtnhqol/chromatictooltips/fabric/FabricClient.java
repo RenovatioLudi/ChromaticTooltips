@@ -159,6 +159,12 @@ public final class FabricClient implements ClientModInitializer, ChromaticToolti
 
     //#if <=1.21.1
     @Override
+    public String fluidTexture(Fluid fluid) {
+        var sprite = FluidVariantRendering.getSprite(FluidVariant.of(fluid));
+        return sprite == null ? null : sprite.contents().name().toString();
+    }
+
+    @Override
     public int fluidTint(Fluid fluid) {
         return FluidVariantRendering.getColor(FluidVariant.of(fluid)) & 0xFFFFFF;
     }

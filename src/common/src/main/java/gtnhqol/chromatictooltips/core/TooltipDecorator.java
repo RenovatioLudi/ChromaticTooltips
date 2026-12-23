@@ -1,5 +1,7 @@
 package gtnhqol.chromatictooltips.core;
 
+import java.util.Locale;
+
 import gtnhqol.chromatictooltips.core.color.ColorValue;
 import gtnhqol.chromatictooltips.core.color.PerimeterGradient;
 import gtnhqol.chromatictooltips.core.color.TooltipPalette;
@@ -18,7 +20,7 @@ public class TooltipDecorator {
         VERTICAL;
 
         public static DecoratorType fromString(String str) {
-            switch (str.toLowerCase()) {
+            switch (str.toLowerCase(Locale.ROOT)) {
                 case "gradient-horizontal":
                     return HORIZONTAL;
                 case "gradient-vertical":

@@ -1,5 +1,6 @@
 package gtnhqol.chromatictooltips.core;
 
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -131,7 +132,7 @@ public class TooltipStyle {
         if (element == null) {
             for (int i = 0; i < keys.length; i++) {
                 for (String key : keys[i]) {
-                    key = path + key.substring(0, 1).toUpperCase() + key.substring(1);
+                    key = path + key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1);
                     if (containsKey(key)) {
                         result[i] = getAsInt(key, result[i]);
                         break;

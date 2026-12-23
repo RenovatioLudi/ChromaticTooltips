@@ -1,5 +1,6 @@
 package gtnhqol.chromatictooltips.core;
 
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -44,7 +45,7 @@ public class TooltipTransform {
         }
 
         public static Origin fromString(String str) {
-            switch (str.toLowerCase()) {
+            switch (str.toLowerCase(Locale.ROOT)) {
                 case "start":
                 case "left":
                 case "top":

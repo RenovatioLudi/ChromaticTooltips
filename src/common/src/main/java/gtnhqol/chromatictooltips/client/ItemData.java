@@ -6,6 +6,9 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+//#if 1.20.1
+import gtnhqol.chromatictooltips.ChromaticTooltips;
+//#endif
 import gtnhqol.chromatictooltips.core.EnchantmentData;
 import gtnhqol.chromatictooltips.core.Env;
 import gtnhqol.chromatictooltips.core.ItemStats;
@@ -79,7 +82,7 @@ final class ItemData {
      * An attribute line such as "+3 Armor" as data, or null when it has no number. Reading the line keeps the number
      * and the hiding rules of the version that is running; percentages are already times 100.
      */
-    static ItemStats.Modifier modifier(TranslatableContents contents, ItemStack stack, boolean mainHand) {
+    static ItemStats.Modifier modifier(TranslatableContents contents) {
         // attribute.modifier.<plus|take|equals>.<operation>(number, name), or NeoForge's
         // neoforge.modifier.<plus|take>(neoforge.value.<flat|percent>(number), name)
         final String[] key = contents.getKey().split("\\.");
@@ -118,15 +121,6 @@ final class ItemData {
         final String attribute = name.getContents() instanceof TranslatableContents translation
             ? translation.getKey().substring(translation.getKey().lastIndexOf('.') + 1) : name.getString();
 
-        //#if >=1.21.1
-        // 1.20.1 counts Sharpness into the line itself, as 1.7.10 did; later versions leave it out. Only the item's
-        // own damage, the line written with "equals", gets it.
-        if (mainHand && "equals".equals(key[2]) && operation == 0 && "attack_damage".equals(attribute)) {
-            final int sharpness = enchantmentLevel(stack, "sharpness");
-            if (sharpness > 0) amount += 0.5 * sharpness + 0.5;
-        }
-        //#endif
-
         return new ItemStats.Modifier(attribute, name.getString(), amount, operation);
     }
 
@@ -152,7 +146,7 @@ final class ItemData {
     static ItemStats.Food food(ItemStack stack) {
         final List<ItemStats.Effect> effects = new ArrayList<>();
         //#if 1.20.1
-        final var food = stack.getItem().getFoodProperties();
+        final var food = ChromaticTooltips.platform().food(stack);
         if (food == null) return null;
 
         for (var pair : food.getEffects()) {
@@ -320,16 +314,6 @@ final class ItemData {
         return tag == null ? null : tag.toString();
     }
 
-    //#if >=1.21.1
-    private static int enchantmentLevel(ItemStack stack, String name) {
-        for (var entry : EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet()) {
-            final String id = entry.getKey().unwrapKey().map(key -> key.toString()).orElse("");
-            if (id.contains("minecraft:" + name + "]")) return entry.getIntValue();
-        }
-        return 0;
-    }
-
-    //#endif
     /** Each enchantment of the stack with the line the game shows for it. */
     static List<Enchanted> enchantments(ItemStack stack) {
         final List<Enchanted> found = new ArrayList<>();
@@ -400,8 +384,11 @@ final class ItemData {
     //#else
     /** The "enchantable/..." tag of the items it goes on says what 1.7.10's enchantment type said. */
     private static EnchantmentData.Type type(Holder<Enchantment> holder) {
+        // Thorns can go on any armor but is meant for the chest, which is what 1.7.10 said about it.
         final String tag = holder.value()
-            .getSupportedItems()
+            .definition()
+            .primaryItems()
+            .orElse(holder.value().getSupportedItems())
             .unwrapKey()
             .map(key -> key.location().getPath())
             .orElse("");

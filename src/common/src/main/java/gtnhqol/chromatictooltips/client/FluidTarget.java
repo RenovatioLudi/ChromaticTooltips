@@ -65,6 +65,6 @@ public record FluidTarget(Fluid fluid, String name, long amount) implements Tool
 
     @Override
     public Supplier<TooltipPalette> paletteSource() {
-        return ItemPalette.fluid(registryName(), ChromaticTooltips.platform().fluidTint(this.fluid));
+        return ItemPalette.fluid(this.fluid);
     }
 }
