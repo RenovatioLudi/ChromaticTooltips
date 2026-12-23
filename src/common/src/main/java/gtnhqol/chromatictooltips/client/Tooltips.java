@@ -171,6 +171,10 @@ public final class Tooltips {
     private static TooltipRequest fluidRequest(List<Object> lines, FluidTarget fluid) {
         final List<Object> rest = new ArrayList<>(lines.subList(1, lines.size()));
         removeModName(rest, fluid.modName());
+        // The viewer's own id line: with F3+H the mod section shows the id.
+        if (Minecraft.getInstance().options.advancedItemTooltips && Config.modInfo.isEnabled()) {
+            rest.removeIf(line -> line instanceof String text && plain(text).equals(fluid.registryName()));
+        }
         return new TooltipRequest(null, fluid, new TooltipLines(rest), null);
     }
 
