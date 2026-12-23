@@ -10,6 +10,9 @@
   "entrypoints": {
     "client": ["gtnhqol.chromatictooltips.fabric.FabricClient"]
   },
+  "mixins": [
+    { "config": "chromatictooltips.fabric.mixins.json", "environment": "client" }
+  ],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "minecraft": "~${minecraft_version}",

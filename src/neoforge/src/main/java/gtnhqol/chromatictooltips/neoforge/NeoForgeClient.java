@@ -1,24 +1,34 @@
 package gtnhqol.chromatictooltips.neoforge;
 
+import java.nio.file.Path;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.chromatictooltips.ChromaticTooltips;
+import gtnhqol.chromatictooltips.client.Tooltips;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 //#if >=26.1.2
 import net.minecraft.resources.Identifier;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+//#else
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 //#endif
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.common.NeoForge;
 
 /** The NeoForge entry point: a client-only mod (it does nothing on a dedicated server). */
 @Mod(value = ChromaticTooltips.MODID, dist = Dist.CLIENT)
-public final class NeoForgeClient {
+public final class NeoForgeClient implements ChromaticTooltips.Platform {
 
     //#if <=1.21.1
     private static final String CATEGORY = ChromaticTooltips.CATEGORY;
@@ -29,23 +39,60 @@ public final class NeoForgeClient {
 
     public NeoForgeClient(IEventBus modBus) {
         //#if <=26.2
-        ChromaticTooltips.hello = new KeyMapping(ChromaticTooltips.KEY_HELLO, KeyConflictContext.IN_GAME,
-                InputConstants.Type.KEYSYM, InputConstants.KEY_H, CATEGORY);
+        InputConstants.Type type = InputConstants.Type.KEYSYM;
         //#else
-        ChromaticTooltips.hello = new KeyMapping(ChromaticTooltips.KEY_HELLO, KeyConflictContext.IN_GAME,
-                InputConstants.Type.KEYBOARD, InputConstants.KEY_H, CATEGORY);
+        InputConstants.Type type = InputConstants.Type.KEYBOARD;
         //#endif
+        KeyMapping next = new KeyMapping(ChromaticTooltips.KEY_NEXT_PAGE, KeyConflictContext.GUI, type,
+                InputConstants.KEY_Z, CATEGORY);
+        KeyMapping previous = new KeyMapping(ChromaticTooltips.KEY_PREVIOUS_PAGE, KeyConflictContext.GUI, type,
+                InputConstants.UNKNOWN.getValue(), CATEGORY);
+
+        ChromaticTooltips.init(this, next, previous);
 
         //#if <=1.21.1
-        modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(ChromaticTooltips.hello));
+        modBus.addListener((RegisterKeyMappingsEvent e) -> {
+            e.register(next);
+            e.register(previous);
+        });
+        modBus.addListener((RegisterClientReloadListenersEvent e) ->
+                e.registerReloadListener((ResourceManagerReloadListener) manager -> ChromaticTooltips.onReload()));
         //#else
         modBus.addListener((RegisterKeyMappingsEvent e) -> {
             e.registerCategory(CATEGORY);
-            e.register(ChromaticTooltips.hello);
+            e.register(next);
+            e.register(previous);
         });
+        modBus.addListener((AddClientReloadListenersEvent e) -> e.addListener(
+                Identifier.fromNamespaceAndPath(ChromaticTooltips.MODID, "styles"),
+                (ResourceManagerReloadListener) manager -> ChromaticTooltips.onReload()));
         //#endif
-        modBus.addListener((FMLClientSetupEvent e) -> e.enqueueWork(() ->
-                ChromaticTooltips.onClientStarted(ModList.get().isLoaded("notenoughitems"))));
+
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> ChromaticTooltips.onClientTick());
+        // Last, so that the lines other mods add are all there.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, RenderTooltipEvent.Pre.class, e -> {
+            if (Tooltips.intercept(e.getComponents(), e.getItemStack(), false)) e.setCanceled(true);
+        });
+        // Last, so that other mods' overlays are under the tooltip. With layered screens only the top one draws.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ScreenEvent.Render.Post.class, e -> {
+            if (e.getScreen() == Tooltips.screen()) ChromaticTooltips.drawTooltips(e.getGuiGraphics());
+        });
+    }
+
+    @Override
+    public Path configDir() {
+        return FMLPaths.CONFIGDIR.get();
+    }
+
+    @Override
+    public boolean isModPack(PackResources pack) {
+        String id = pack.packId();
+        return id.equals("mod_resources") || id.startsWith("mod/") || id.startsWith("mod:")
+                || pack.getClass().getName().startsWith("net.neoforged");
+    }
+
+    @Override
+    public InputConstants.Key boundKey(KeyMapping key) {
+        return key.getKey();
     }
 }

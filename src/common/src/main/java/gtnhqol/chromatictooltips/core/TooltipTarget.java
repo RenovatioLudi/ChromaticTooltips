@@ -28,6 +28,21 @@ public interface TooltipTarget {
         return true;
     }
 
+    /** The name shown in the title, with its color codes. */
+    default String displayName() {
+        return "§cUnnamed";
+    }
+
+    /** What follows the title at the right edge (" #0001"), or empty. */
+    default String idSuffix() {
+        return "";
+    }
+
+    /** The item's own tooltip lines, without the name: legacy strings and components. */
+    default List<?> informationLines() {
+        return List.of();
+    }
+
     default long stackAmount() {
         return 0;
     }

@@ -1,45 +1,157 @@
 package gtnhqol.chromatictooltips;
 
+import java.nio.file.Path;
+
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
+
+import gtnhqol.chromatictooltips.client.McCanvas;
+import gtnhqol.chromatictooltips.client.McFont;
+import gtnhqol.chromatictooltips.client.McScreen;
+import gtnhqol.chromatictooltips.client.Textures;
+import gtnhqol.chromatictooltips.client.ThemePacks;
+import gtnhqol.chromatictooltips.core.Config;
+import gtnhqol.chromatictooltips.core.ConfigFile;
+import gtnhqol.chromatictooltips.core.Env;
+import gtnhqol.chromatictooltips.core.TextUtil;
+import gtnhqol.chromatictooltips.core.TooltipHandler;
+import gtnhqol.chromatictooltips.core.TooltipRegistry;
+import gtnhqol.chromatictooltips.core.enricher.ContextInfoEnricher;
+import gtnhqol.chromatictooltips.core.enricher.ItemInfoEnricher;
+import gtnhqol.chromatictooltips.core.enricher.TitleEnricher;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+//#if <=1.21.1
+import net.minecraft.client.gui.GuiGraphics;
+//#else
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//#endif
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
+import net.minecraft.server.packs.PackResources;
 import org.slf4j.Logger;
 
 /**
- * The shared part of the mod: plain Minecraft code, compiled into every loader's jar. The loader modules
- * (fabric/, neoforge/, and forge/ for 1.20.1) create the key, register it, and call the two hooks below.
- *
- * Replace this placeholder with the real feature. Keep loader calls out of common/: when the shared code needs
- * something from the loader, add a small hook here and fill it in from each loader module.
+ * The shared part of the mod. The loader modules (fabric/, neoforge/, and forge/ for 1.20.1) create the page keys,
+ * hand over tooltips to {@code client.Tooltips} and call the hooks below.
  */
 public final class ChromaticTooltips {
 
     public static final String MODID = "chromatictooltips";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    /** The translation key of the example key (see assets/chromatictooltips/lang/en_us.json). */
-    public static final String KEY_HELLO = "key." + MODID + ".hello";
+    public static final String KEY_NEXT_PAGE = "key." + MODID + ".next_page";
+    public static final String KEY_PREVIOUS_PAGE = "key." + MODID + ".previous_page";
     //#if <=1.21.1
     /** The controls screen section: a translation key before 26.1, a KeyMapping.Category made by the loader after. */
     public static final String CATEGORY = "key.categories." + MODID;
     //#endif
 
-    /** Set by the loader module before key registration. */
-    public static KeyMapping hello;
+    /** What only the loader knows. */
+    public interface Platform {
+
+        Path configDir();
+
+        /** A pack made of what mods ship, not one the player added. */
+        boolean isModPack(PackResources pack);
+
+        InputConstants.Key boundKey(KeyMapping key);
+    }
+
+    private static Platform platform;
+    private static KeyMapping nextPage;
+    private static KeyMapping previousPage;
+    private static boolean nextPageDown = false;
+    private static boolean previousPageDown = false;
 
     private ChromaticTooltips() {
     }
 
-    /** Called once when the client has started. {@code neiLoaded}: whether NEI Rewrite (mod id notenoughitems) is installed. */
-    public static void onClientStarted(boolean neiLoaded) {
-        String nei = neiLoaded ? "NEI Rewrite found" : "NEI Rewrite not installed";
-        LOGGER.info("{} started ({})", MODID, nei);
+    /** Called once by the loader's client entry point, before the first resource load. */
+    public static void init(Platform loader, KeyMapping next, KeyMapping previous) {
+        platform = loader;
+        nextPage = next;
+        previousPage = previous;
+
+        Env.font = new McFont();
+        Env.canvas = McCanvas.INSTANCE;
+        Env.screen = new McScreen();
+        Env.lang = (key, args) -> I18n.get(key, args);
+        Env.hasLang = key -> Language.getInstance().has(key);
+        Env.textureSize = Textures::size;
+        Env.warn = LOGGER::warn;
+        Env.nextPageKey = () -> keyName(nextPage);
+        Env.previousPageKey = () -> keyName(previousPage);
+        Config.advancedItemTooltips = () -> Minecraft.getInstance().options.advancedItemTooltips;
+
+        TooltipHandler.getThemeManager().setPackSource(() -> ThemePacks.list(platform::isModPack));
+
+        TooltipRegistry.addEnricher(new TitleEnricher());
+        TooltipRegistry.addEnricher(new ItemInfoEnricher());
+        TooltipRegistry.addEnricher(new ContextInfoEnricher());
     }
 
-    /** Called at the end of every client tick. */
-    public static void onClientTick() {
-        if (hello == null) return;
-        while (hello.consumeClick()) {
-            LOGGER.info("{}: hello key pressed", MODID);
+    private static String keyName(KeyMapping key) {
+        return key.isUnbound() ? "" : key.getTranslatedKeyMessage().getString();
+    }
+
+    /** Called on every resource reload: the settings file and the style files are read again. */
+    public static void onReload() {
+        ConfigFile.load(platform.configDir().resolve(MODID + ".cfg"));
+        TextUtil.reloadBlacklistPatterns();
+        Textures.clear();
+        TooltipHandler.reload();
+    }
+
+    /** Called after a screen and everything on it was drawn. */
+    //#if <=1.21.1
+    public static void drawTooltips(GuiGraphics graphics) {
+    //#else
+    public static void drawTooltips(GuiGraphicsExtractor graphics) {
+    //#endif
+        McCanvas.INSTANCE.begin(graphics);
+        try {
+            TooltipHandler.drawLastTooltip();
+        } finally {
+            McCanvas.INSTANCE.end();
         }
+    }
+
+    /** Called at the end of every client tick. The page keys are read directly, so they work inside screens. */
+    public static void onClientTick() {
+        if (platform == null) return;
+
+        final boolean next = isDown(nextPage);
+        final boolean previous = isDown(previousPage);
+
+        if (next && !nextPageDown) {
+            TooltipHandler.nextTooltipPage();
+        } else if (previous && !previousPageDown) {
+            TooltipHandler.previousTooltipPage();
+        }
+
+        nextPageDown = next;
+        previousPageDown = previous;
+    }
+
+    private static boolean isDown(KeyMapping mapping) {
+        if (mapping.isUnbound()) return false;
+        final InputConstants.Key key = platform.boundKey(mapping);
+
+        if (key.getType() != InputConstants.Type.MOUSE) {
+            return McScreen.isKeyDown(key.getValue());
+        }
+
+        //#if <=1.21.1
+        return org.lwjgl.glfw.GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().getWindow(),
+            key.getValue()) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+        //#elif <=26.2
+        return org.lwjgl.glfw.GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(),
+            key.getValue()) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+        //#else
+        final int pressed = org.lwjgl.sdl.SDLMouse.SDL_GetMouseState((java.nio.FloatBuffer) null,
+            (java.nio.FloatBuffer) null);
+        return (pressed & 1 << key.getValue() - 1) != 0;
+        //#endif
     }
 }
