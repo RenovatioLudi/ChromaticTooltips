@@ -48,21 +48,34 @@ public final class ItemTarget implements TooltipTarget {
 
     @Override
     public String idSuffix() {
+        final Integer map = mapNumber();
+
         if (Config.itemId.isEnabled()) {
-            return String.format(" #%04d", BuiltInRegistries.ITEM.getId(this.stack.getItem()));
+            final String id = String.format(" #%04d", BuiltInRegistries.ITEM.getId(this.stack.getItem()));
+            // In 1.7.10 the map number is the item's damage, shown after the id.
+            return map == null ? id : id + "/" + map;
         }
 
-        if (this.stack.is(Items.FILLED_MAP)) {
-            //#if >=1.21.1
-            final var map = this.stack.get(DataComponents.MAP_ID);
-            if (map != null && this.stack.get(DataComponents.CUSTOM_NAME) == null) return " #" + map.id();
-            //#else
-            final Integer map = MapItem.getMapId(this.stack);
-            if (map != null && !this.stack.hasCustomHoverName()) return " #" + map;
-            //#endif
-        }
+        return map != null && !hasCustomName() ? " #" + map : "";
+    }
 
-        return "";
+    private Integer mapNumber() {
+        if (!this.stack.is(Items.FILLED_MAP)) return null;
+
+        //#if >=1.21.1
+        final var map = this.stack.get(DataComponents.MAP_ID);
+        return map == null ? null : map.id();
+        //#else
+        return MapItem.getMapId(this.stack);
+        //#endif
+    }
+
+    private boolean hasCustomName() {
+        //#if >=1.21.1
+        return this.stack.get(DataComponents.CUSTOM_NAME) != null;
+        //#else
+        return this.stack.hasCustomHoverName();
+        //#endif
     }
 
     @Override

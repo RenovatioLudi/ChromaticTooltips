@@ -4,6 +4,7 @@ import gtnhqol.chromatictooltips.core.TooltipContext;
 import gtnhqol.chromatictooltips.core.TooltipFontContext;
 import gtnhqol.chromatictooltips.core.component.ITooltipComponent;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 
 /** A vanilla or mod tooltip part that a legacy string cannot say, kept at its own size. */
@@ -13,6 +14,22 @@ public final class PartComponent implements ITooltipComponent {
 
     public PartComponent(ClientTooltipComponent part) {
         this.part = part;
+    }
+
+    /** The letters of a text line kept as a part for its font, or null. */
+    String text() {
+        if (this.part.getClass() != ClientTextTooltip.class) return null;
+
+        final StringBuilder text = new StringBuilder();
+        try {
+            Tooltips.sequenceOf(this.part).accept((index, style, codePoint) -> {
+                text.appendCodePoint(codePoint);
+                return true;
+            });
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+        return text.toString();
     }
 
     @Override

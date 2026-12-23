@@ -103,6 +103,11 @@ public final class NeoForgeClient implements ChromaticTooltips.Platform {
     }
 
     @Override
+    public boolean hasModifier(KeyMapping key) {
+        return key.getKeyModifier() != KeyModifier.NONE;
+    }
+
+    @Override
     public InputConstants.Key boundKey(KeyMapping key) {
         return key.getKey();
     }

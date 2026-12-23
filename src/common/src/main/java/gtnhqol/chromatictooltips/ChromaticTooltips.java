@@ -10,6 +10,7 @@ import gtnhqol.chromatictooltips.client.McFont;
 import gtnhqol.chromatictooltips.client.McScreen;
 import gtnhqol.chromatictooltips.client.Textures;
 import gtnhqol.chromatictooltips.client.ThemePacks;
+import gtnhqol.chromatictooltips.client.Tooltips;
 import gtnhqol.chromatictooltips.core.Config;
 import gtnhqol.chromatictooltips.core.ConfigFile;
 import gtnhqol.chromatictooltips.core.Env;
@@ -60,6 +61,10 @@ public final class ChromaticTooltips {
         /** Whether the Ctrl, Shift or Alt that Forge and NeoForge can add to a key binding is held. */
         default boolean modifierHeld(KeyMapping key) {
             return true;
+        }
+
+        default boolean hasModifier(KeyMapping key) {
+            return false;
         }
     }
 
@@ -114,6 +119,7 @@ public final class ChromaticTooltips {
     //#else
     public static void drawTooltips(GuiGraphicsExtractor graphics) {
     //#endif
+        Tooltips.endFrame();
         McCanvas.INSTANCE.begin(graphics);
         try {
             TooltipHandler.drawLastTooltip();
@@ -128,8 +134,11 @@ public final class ChromaticTooltips {
 
         final boolean next = isDown(nextPage);
         final boolean previous = isDown(previousPage);
+        // With one key for both, Shift+Z must not also count as Z.
+        final boolean shadowed = next && previous && platform.hasModifier(previousPage)
+            && !platform.hasModifier(nextPage);
 
-        if (next && !nextPageDown) {
+        if (next && !nextPageDown && !shadowed) {
             TooltipHandler.nextTooltipPage();
         } else if (previous && !previousPageDown) {
             TooltipHandler.previousTooltipPage();

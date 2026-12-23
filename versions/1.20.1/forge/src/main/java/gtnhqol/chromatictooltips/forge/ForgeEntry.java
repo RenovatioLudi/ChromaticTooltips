@@ -86,6 +86,11 @@ public final class ForgeEntry {
         }
 
         @Override
+        public boolean hasModifier(KeyMapping key) {
+            return key.getKeyModifier() != KeyModifier.NONE;
+        }
+
+        @Override
         public InputConstants.Key boundKey(KeyMapping key) {
             return key.getKey();
         }

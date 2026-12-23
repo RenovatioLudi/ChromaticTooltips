@@ -24,6 +24,11 @@ public final class Gathered {
 
     private Gathered() {}
 
+    /** At the end of a frame: an older list must not lend its colors to a later tooltip with the same text. */
+    static void clear() {
+        RECENT.clear();
+    }
+
     public static void remember(List<Either<FormattedText, TooltipComponent>> elements) {
         RECENT.addFirst(new ArrayList<>(elements));
         if (RECENT.size() > KEPT) RECENT.removeLast();

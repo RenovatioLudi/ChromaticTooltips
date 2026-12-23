@@ -20,6 +20,10 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
+//#if <=1.20.1
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MapItem;
+//#endif
 
 /** Turns a tooltip the game is about to draw into a request for the layout code. */
 public final class Tooltips {
@@ -29,6 +33,8 @@ public final class Tooltips {
 
     private static java.lang.reflect.Field textField;
     private static boolean failed = false;
+    /** Set for the rest of the frame once a tooltip was left to the game, which may draw further ones inside it. */
+    private static boolean leftToGame = false;
 
     private Tooltips() {}
 
@@ -47,17 +53,25 @@ public final class Tooltips {
      */
     public static boolean intercept(List<ClientTooltipComponent> parts, ItemStack stack, boolean verify) {
         // A part of our own tooltip may draw a small tooltip of its own (a bundle's selected item).
-        if (screen() == null || parts.isEmpty() || McCanvas.INSTANCE.isDrawing()) return false;
+        if (screen() == null || parts.isEmpty() || McCanvas.INSTANCE.isDrawing() || leftToGame) return false;
 
         try {
-            return TooltipHandler.drawHoveringText(request(parts, stack, verify));
+            leftToGame = !TooltipHandler.drawHoveringText(request(parts, stack, verify));
+            return !leftToGame;
         } catch (Exception | StackOverflowError | LinkageError e) {
             if (!failed) {
                 failed = true;
                 ChromaticTooltips.LOGGER.error("Cannot restyle a tooltip, leaving it as it is", e);
             }
+            leftToGame = true;
             return false;
         }
+    }
+
+    /** Called after the screen was drawn. */
+    public static void endFrame() {
+        leftToGame = false;
+        Gathered.clear();
     }
 
     private static TooltipRequest request(List<ClientTooltipComponent> parts, ItemStack stack, boolean verify)
@@ -65,7 +79,7 @@ public final class Tooltips {
         List<Object> lines = new ArrayList<>(parts.size());
 
         for (ClientTooltipComponent part : parts) {
-            final String text = textOf(part);
+            final String text = legacyOf(part);
             lines.add(text != null ? text : new PartComponent(part));
         }
 
@@ -76,7 +90,7 @@ public final class Tooltips {
 
         if (stack != null && !stack.isEmpty()) {
             final List<Component> built = Screen.getTooltipFromItem(Minecraft.getInstance(), stack);
-            final boolean named = lines.get(0) instanceof String first && isName(first, stack, built);
+            final boolean named = isName(textOf(lines.get(0)), stack, built);
 
             if (named || !verify) {
                 return itemRequest(lines, stack, named, built);
@@ -96,7 +110,15 @@ public final class Tooltips {
         return line != null ? line : text instanceof Component component ? component.getString() : "";
     }
 
+    /** The letters of a line, whatever its font; null for a picture. */
+    private static String textOf(Object line) {
+        if (line instanceof String text) return text;
+        return line instanceof PartComponent part ? part.text() : null;
+    }
+
     private static boolean isName(String line, ItemStack stack, List<Component> built) {
+        if (line == null) return false;
+
         final String first = plain(line);
         final String name = plain(stack.getHoverName().getString());
 
@@ -106,6 +128,9 @@ public final class Tooltips {
 
     /** A line of the game's own that the original never shows: the id, data counts, durability and map number. */
     private static boolean isHidden(Component line, ItemStack stack) {
+        //#if <=1.20.1
+        if (stack.is(Items.FILLED_MAP) && line.getString().equals("#" + MapItem.getMapId(stack))) return true;
+        //#endif
         if (line.getContents() instanceof TranslatableContents translated) {
             final String key = translated.getKey();
             if (key.equals("filled_map.id")) return true;
@@ -122,7 +147,7 @@ public final class Tooltips {
      */
     private static TooltipRequest itemRequest(List<Object> lines, ItemStack stack, boolean named,
         List<Component> built) {
-        final String name = named ? (String) lines.get(0)
+        final String name = named && lines.get(0) instanceof String first ? first
             : built.isEmpty() ? legacy(stack.getHoverName()) : legacy(built.get(0));
 
         final List<String> own = new ArrayList<>();
@@ -167,9 +192,13 @@ public final class Tooltips {
     }
 
     /** The legacy string of a plain text line, or null for any other part. */
-    private static String textOf(ClientTooltipComponent part) throws ReflectiveOperationException {
+    private static String legacyOf(ClientTooltipComponent part) throws ReflectiveOperationException {
         if (part.getClass() != ClientTextTooltip.class) return null;
 
+        return LegacyText.fromSequence(sequenceOf(part));
+    }
+
+    static FormattedCharSequence sequenceOf(ClientTooltipComponent part) throws ReflectiveOperationException {
         if (textField == null) {
             // By type, so it works whatever the runtime calls the field.
             for (var field : ClientTextTooltip.class.getDeclaredFields()) {
@@ -181,6 +210,6 @@ public final class Tooltips {
             }
         }
 
-        return LegacyText.fromSequence((FormattedCharSequence) textField.get(part));
+        return (FormattedCharSequence) textField.get(part);
     }
 }

@@ -3,6 +3,8 @@ package gtnhqol.chromatictooltips.client;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import gtnhqol.chromatictooltips.core.TooltipFontContext;
 import net.minecraft.network.chat.Component;
@@ -20,6 +22,7 @@ public final class LegacyText {
 
     private static final String CODES = "0123456789abcdefklmnor";
     private static final int CACHE_SIZE = 1024;
+    private static final Pattern RESET = Pattern.compile("§[rR]");
 
     private static final Map<String, Component> CACHE = new LinkedHashMap<>(64, 0.75f, true) {
 
@@ -64,7 +67,7 @@ public final class LegacyText {
             }
             if (!content.isEmpty()) {
                 writer.style(style);
-                writer.out.append(content);
+                writer.literal(style, content);
             }
             return Optional.empty();
         }, Style.EMPTY);
@@ -80,11 +83,29 @@ public final class LegacyText {
 
         final StringBuilder out = new StringBuilder();
         private String codes = "";
+        /** The last text had codes of its own, which the game drops at the end of it. */
+        private boolean dirty = false;
+
+        /** Text that may hold codes: they apply on top of the style, and §r goes back to it. */
+        void literal(Style style, String content) {
+            if (content.indexOf('§') < 0) {
+                this.out.append(content);
+                return;
+            }
+
+            final String reset = Matcher.quoteReplacement("§r" + codesOf(style));
+            this.out.append(RESET.matcher(content).replaceAll(reset));
+            this.dirty = true;
+        }
 
         void style(Style style) {
             final String next = codesOf(style);
 
-            if (!next.equals(this.codes)) {
+            if (this.dirty) {
+                this.out.append("§r").append(next);
+                this.codes = next;
+                this.dirty = false;
+            } else if (!next.equals(this.codes)) {
                 // Without a color code the previous color and formats have to be cleared first.
                 if (style.getColor() == null && !this.codes.isEmpty()) {
                     this.out.append("§r");
