@@ -35,6 +35,7 @@ public class Parser {
             }
 
             this.expandedElements = 0;
+            this.expandedCharacters = 0;
 
             for (JsonElement styleElement : prepareJsonObject(this.root.get("styles"), new JsonObject())
                 .getAsJsonArray()) {
@@ -62,10 +63,22 @@ public class Parser {
     }
 
     private static final int MAX_EXPANDED_ELEMENTS = 200_000;
+    private static final long MAX_EXPANDED_CHARACTERS = 4_000_000;
     private int expandedElements = 0;
+    private long expandedCharacters = 0;
 
     protected JsonElement prepareJsonObject(JsonElement element, JsonObject params) {
-        if (++this.expandedElements > MAX_EXPANDED_ELEMENTS) {
+        this.expandedElements++;
+
+        if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
+            this.expandedCharacters += element.getAsString().length();
+        } else if (element.isJsonObject()) {
+            for (String key : element.getAsJsonObject().keySet()) {
+                this.expandedCharacters += key.length();
+            }
+        }
+
+        if (this.expandedElements > MAX_EXPANDED_ELEMENTS || this.expandedCharacters > MAX_EXPANDED_CHARACTERS) {
             throw new IllegalStateException("Theme references expand too far");
         }
 

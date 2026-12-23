@@ -357,6 +357,8 @@ public class TooltipTexture {
     }
 
     private static final int MAX_TILES = 1024;
+    /** Both directions multiply, so the whole texture has its own limit per frame. */
+    private static final int MAX_QUADS = 65536;
 
     protected int getRepeatCount(Repeat repeat, double texSize, double screenSize) {
         double repeatCount = (screenSize + repeat.gap) / (texSize + repeat.gap);
@@ -537,6 +539,7 @@ public class TooltipTexture {
     }
 
     protected void drawTextureSlice(double x, double y, double width, double height, int xTexture, int yTexture) {
+        if ((long) this.calculatedInlineSizes.length * this.calculatedBlockSizes.length > MAX_QUADS) return;
 
         for (double[] inline : this.calculatedInlineSizes) {
             if (inline[1] <= 0 || inline[3] <= 0) continue;

@@ -164,6 +164,8 @@ public class TooltipStyle {
         return result;
     }
 
+    private static final int MAX_COLOR_EXPRESSION = 4096;
+
     private static ColorValue parseColorValue(String path, JsonElement element, ColorValue fallback) {
         if (element == null) {
             return fallback;
@@ -171,6 +173,8 @@ public class TooltipStyle {
         try {
             final String str = element.getAsString().trim();
             if (str.startsWith("hsv(") || str.startsWith("var(")) {
+                // Parsing and evaluating recurse once per operator, so an endless expression is refused.
+                if (str.length() > MAX_COLOR_EXPRESSION) throw new IllegalArgumentException("expression too long");
                 return ColorExpression.parse(str);
             }
             return ColorValue.constant(parseInt(element));

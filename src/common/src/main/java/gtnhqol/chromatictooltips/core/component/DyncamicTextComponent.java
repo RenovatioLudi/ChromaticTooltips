@@ -77,17 +77,19 @@ public class DyncamicTextComponent implements ITooltipComponent {
     public ITooltipComponent[] paginate(TooltipContext context, int maxWidth, int maxHeight) {
         final int linesPerPage = Math.max(1, maxHeight / TooltipFontContext.getFontHeight());
         final List<String> lines = generateLines(maxWidth);
-        final int end = this.lineIndex + Math.min(linesPerPage, lines.size() - this.lineIndex);
+        // A piece that already stops somewhere must keep stopping there when it is split again.
+        final int size = Math.min(this.endIndex, lines.size());
+        final int end = this.lineIndex + Math.min(linesPerPage, size - this.lineIndex);
 
-        if (end >= lines.size()) {
+        if (end >= size) {
             return new ITooltipComponent[] {
-                new DyncamicTextComponent(this.handler, this.lineIndex, maxWidth, this.spacing) };
+                new DyncamicTextComponent(this.handler, this.lineIndex, this.endIndex, maxWidth, this.spacing) };
         }
 
         // The original restarts both halves at the first line, which never ends once the text is longer than a page.
         return new ITooltipComponent[] {
             new DyncamicTextComponent(this.handler, this.lineIndex, end, maxWidth, this.spacing),
-            new DyncamicTextComponent(this.handler, end, maxWidth, this.spacing) };
+            new DyncamicTextComponent(this.handler, end, this.endIndex, maxWidth, this.spacing) };
     }
 
     @Override

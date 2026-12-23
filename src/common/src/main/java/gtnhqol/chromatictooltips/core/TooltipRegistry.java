@@ -110,21 +110,32 @@ public final class TooltipRegistry {
             final int color = TextUtil.colorIndex(matcher.group(2));
             final int marginLeft = TooltipFontContext.getStringWidth(matcher.group(1));
             final TooltipStyle rendererStyle = context.getRenderer().getStyle();
-            final TooltipStyle style = rendererStyle.containsKey("dividerText") ? rendererStyle.getAsStyle("dividerText")
-                : new TooltipStyle(defaultDividerText());
+            final String title = matcher.group(3) != null ? matcher.group(3) : matcher.group(4);
 
-            return new DividerTextComponent(
-                new SpaceComponent(style.getAsStyle("left")),
-                new SpaceComponent(style.getAsStyle("right")),
-                style.getAsInt("height", 10),
-                marginLeft,
-                color,
-                matcher.group(3) != null ? matcher.group(3) : matcher.group(4));
+            if (rendererStyle.containsKey("dividerText")) {
+                try {
+                    return dividerText(rendererStyle.getAsStyle("dividerText"), marginLeft, color, title);
+                } catch (RuntimeException | StackOverflowError e) {
+                    Env.warn.accept("Ignoring the broken style 'dividerText': " + e);
+                }
+            }
+
+            return dividerText(new TooltipStyle(defaultDividerText()), marginLeft, color, title);
         });
         addLineConverter(DIVIDER, (matcher, context) -> new DividerComponent(
             context.getRenderer().getSpacing("divider"),
             TooltipFontContext.getStringWidth(matcher.group(1)),
             TextUtil.colorIndex(matcher.group(2))));
+    }
+
+    private static ITooltipComponent dividerText(TooltipStyle style, int marginLeft, int color, String title) {
+        return new DividerTextComponent(
+            new SpaceComponent(style.getAsStyle("left")),
+            new SpaceComponent(style.getAsStyle("right")),
+            style.getAsInt("height", 10),
+            marginLeft,
+            color,
+            title);
     }
 
     private static JsonObject defaultDividerText() {
