@@ -9,6 +9,7 @@ import gtnhqol.chromatictooltips.client.ItemPalette;
 import gtnhqol.chromatictooltips.client.McCanvas;
 import gtnhqol.chromatictooltips.client.McFont;
 import gtnhqol.chromatictooltips.client.McScreen;
+import gtnhqol.chromatictooltips.client.NeiHotkeys;
 import gtnhqol.chromatictooltips.client.Textures;
 import gtnhqol.chromatictooltips.client.ThemePacks;
 import gtnhqol.chromatictooltips.client.Tooltips;
@@ -174,6 +175,8 @@ public final class ChromaticTooltips {
         TooltipRegistry.addEnricher(new OreDictionaryEnricher());
         TooltipRegistry.addEnricher(new ContextInfoEnricher());
         TooltipRegistry.addEnricher(new ModInfoEnricher());
+
+        TooltipRegistry.hotkeyListeners.add(NeiHotkeys::fill);
     }
 
     public static Platform platform() {

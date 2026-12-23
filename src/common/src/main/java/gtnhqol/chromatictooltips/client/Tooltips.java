@@ -281,6 +281,8 @@ public final class Tooltips {
             information,
             new ItemTarget.Parts(modifiers, unbreakable, enchantments));
         removeModName(context, target.modName());
+        // NEI adds its line while the game builds the tooltip, so it counts as the item's own.
+        removeModName(information, target.modName());
 
         return new TooltipRequest(null, target, new TooltipLines(context), null);
     }
