@@ -135,16 +135,28 @@ public final class NeoForgeClient implements ChromaticTooltips.Platform {
         return new ChromaticTooltips.ContainedFluid(fluid.getFluid(), fluid.getAmount());
     }
 
+    //#if >=26.1.2
+    @Override
+    public int modelTint(net.minecraft.world.level.material.Fluid fluid, net.minecraft.client.color.block.BlockTintSource source) {
+        // A fluid with no block in the world is only known by its stack.
+        return source instanceof net.neoforged.neoforge.client.fluid.FluidTintSource tint
+                ? tint.colorAsStack(new net.neoforged.neoforge.fluids.FluidStack(fluid, 1000))
+                : source.color(fluid.defaultFluidState().createLegacyBlock());
+    }
+
+    //#endif
     //#if <=1.21.1
     @Override
     public String fluidTexture(Fluid fluid) {
-        var texture = IClientFluidTypeExtensions.of(fluid).getStillTexture();
+        var texture = IClientFluidTypeExtensions.of(fluid).getStillTexture(
+                new net.neoforged.neoforge.fluids.FluidStack(fluid, 1000));
         return texture == null ? null : texture.toString();
     }
 
     @Override
     public int fluidTint(Fluid fluid) {
-        return IClientFluidTypeExtensions.of(fluid).getTintColor() & 0xFFFFFF;
+        return IClientFluidTypeExtensions.of(fluid)
+                .getTintColor(new net.neoforged.neoforge.fluids.FluidStack(fluid, 1000)) & 0xFFFFFF;
     }
 
     @Override

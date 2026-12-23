@@ -223,9 +223,10 @@ public final class ItemTarget implements TooltipTarget {
         }
         //#endif
 
-        // As in the original, wear does not make it another item; what 1.7.10 kept in the damage value does.
-        return this.stack.isDamageableItem() || variant().equals(item.variant());
+        return variant().equals(item.variant());
     }
+
+    /** What 1.7.10 kept in the damage value, which tells two stacks of one item apart. As there, wear does not. */
 
     private List<Object> variant() {
         //#if >=1.21.1
@@ -233,14 +234,14 @@ public final class ItemTarget implements TooltipTarget {
             this.stack.get(DataComponents.POTION_CONTENTS),
             this.stack.get(DataComponents.CUSTOM_MODEL_DATA),
             mapNumber(),
-            this.stack.getDamageValue());
+            this.stack.isDamageableItem() ? 0 : this.stack.getDamageValue());
         //#else
         final var tag = this.stack.getTag();
         return Arrays.asList(
             tag == null ? null : tag.get("Potion"),
             tag == null ? null : tag.get("CustomModelData"),
             mapNumber(),
-            this.stack.getDamageValue());
+            this.stack.isDamageableItem() ? 0 : this.stack.getDamageValue());
         //#endif
     }
 
@@ -277,6 +278,7 @@ public final class ItemTarget implements TooltipTarget {
 
     @Override
     public long smoothKey() {
-        return BuiltInRegistries.ITEM.getId(this.stack.getItem());
+        // Another variant switches colors at once, as another damage value did.
+        return (long) variant().hashCode() << 32 | BuiltInRegistries.ITEM.getId(this.stack.getItem());
     }
 }

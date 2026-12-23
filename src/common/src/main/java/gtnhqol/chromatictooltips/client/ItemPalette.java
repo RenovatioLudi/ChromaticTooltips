@@ -77,8 +77,7 @@ public final class ItemPalette {
             .getFluidStateModelSet()
             .get(fluid.defaultFluidState());
         final var source = model.tintSource();
-        final int color = source == null ? -1
-            : source.color(fluid.defaultFluidState().createLegacyBlock());
+        final int color = source == null ? -1 : ChromaticTooltips.platform().modelTint(fluid, source);
         // Water answers "none" here, as its color depends on the biome.
         final int tint = color == -1 ? ChromaticTooltips.platform().fluidTint(fluid) : color & 0xFFFFFF;
         final String texture = model.stillMaterial().sprite().contents().name().toString();

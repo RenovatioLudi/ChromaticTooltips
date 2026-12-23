@@ -105,6 +105,13 @@ public final class ChromaticTooltips {
         }
 
         //#endif
+        //#if >=26.1.2
+        /** The color the fluid's model is tinted with, or -1 for none. */
+        default int modelTint(Fluid fluid, net.minecraft.client.color.block.BlockTintSource source) {
+            return source.color(fluid.defaultFluidState().createLegacyBlock());
+        }
+
+        //#endif
         /** The color a fluid's gray texture is multiplied by. */
         default int fluidTint(Fluid fluid) {
             // The game colors water by biome; this is its usual blue.

@@ -26,6 +26,8 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 //#if >=1.21.1
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.world.item.Item;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -385,11 +387,17 @@ final class ItemData {
     /** The "enchantable/..." tag of the items it goes on says what 1.7.10's enchantment type said. */
     private static EnchantmentData.Type type(Holder<Enchantment> holder) {
         // Thorns can go on any armor but is meant for the chest, which is what 1.7.10 said about it.
-        final String tag = holder.value()
+        final EnchantmentData.Type primary = holder.value()
             .definition()
             .primaryItems()
-            .orElse(holder.value().getSupportedItems())
-            .unwrapKey()
+            .map(ItemData::type)
+            .orElse(EnchantmentData.Type.ALL);
+
+        return primary != EnchantmentData.Type.ALL ? primary : type(holder.value().getSupportedItems());
+    }
+
+    private static EnchantmentData.Type type(HolderSet<Item> items) {
+        final String tag = items.unwrapKey()
             .map(key -> key.location().getPath())
             .orElse("");
 

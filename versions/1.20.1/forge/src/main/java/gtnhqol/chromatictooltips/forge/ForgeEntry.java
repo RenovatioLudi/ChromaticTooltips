@@ -101,7 +101,8 @@ public final class ForgeEntry {
 
         @Override
         public String fluidTexture(Fluid fluid) {
-            var texture = IClientFluidTypeExtensions.of(fluid).getStillTexture();
+            var texture = IClientFluidTypeExtensions.of(fluid)
+                    .getStillTexture(new net.minecraftforge.fluids.FluidStack(fluid, 1000));
             return texture == null ? null : texture.toString();
         }
 
@@ -112,7 +113,8 @@ public final class ForgeEntry {
 
         @Override
         public int fluidTint(Fluid fluid) {
-            return IClientFluidTypeExtensions.of(fluid).getTintColor() & 0xFFFFFF;
+            return IClientFluidTypeExtensions.of(fluid)
+                    .getTintColor(new net.minecraftforge.fluids.FluidStack(fluid, 1000)) & 0xFFFFFF;
         }
 
         @Override
