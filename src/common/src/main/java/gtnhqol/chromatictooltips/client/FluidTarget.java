@@ -3,6 +3,7 @@ package gtnhqol.chromatictooltips.client;
 import java.util.function.Supplier;
 
 import gtnhqol.chromatictooltips.ChromaticTooltips;
+import gtnhqol.chromatictooltips.core.Config;
 import gtnhqol.chromatictooltips.core.TooltipTarget;
 import gtnhqol.chromatictooltips.core.color.TooltipPalette;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -11,9 +12,10 @@ import net.minecraft.world.level.material.Fluid;
 /**
  * A fluid a recipe viewer lists.
  *
- * @param name the viewer's name for it, which is its tooltip's first line
+ * @param name   the viewer's name for it, which is its tooltip's first line
+ * @param amount millibuckets in a recipe, or 0 in the viewer's list, where the original has no amount
  */
-public record FluidTarget(Fluid fluid, String name) implements TooltipTarget {
+public record FluidTarget(Fluid fluid, String name, long amount) implements TooltipTarget {
 
     @Override
     public boolean isFluid() {
@@ -23,6 +25,17 @@ public record FluidTarget(Fluid fluid, String name) implements TooltipTarget {
     @Override
     public String displayName() {
         return "§b" + this.name;
+    }
+
+    @Override
+    public long stackAmount() {
+        return this.amount;
+    }
+
+    @Override
+    public String idSuffix() {
+        final int id = BuiltInRegistries.FLUID.getId(this.fluid);
+        return Config.itemId.isEnabled() && id != 0 ? String.format(" #%04d", id) : "";
     }
 
     @Override

@@ -64,12 +64,16 @@ public final class ChromaticJeiPlugin implements IModPlugin {
         Optional<ITypedIngredient<?>> over = runtime.getIngredientListOverlay().getIngredientUnderMouse();
         if (over.isEmpty()) over = runtime.getBookmarkOverlay().getIngredientUnderMouse();
 
-        T found = over.isPresent() ? over.get().getIngredient(type).orElse(null)
+        final boolean listed = over.isPresent();
+        T found = listed ? over.get().getIngredient(type).orElse(null)
                 : runtime.getRecipesGui().getIngredientUnderMouse(type).orElse(null);
         if (found == null) return null;
 
-        String name = runtime.getIngredientManager().getIngredientHelper(type).getDisplayName(found);
-        return new FluidTarget(type.getBase(found), name);
+        final var helper = runtime.getIngredientManager().getIngredientHelper(type);
+        // JEI counts in droplets on Fabric and in millibuckets elsewhere.
+        final long bucket = runtime.getJeiHelpers().getPlatformFluidHelper().bucketVolume();
+        final long amount = listed ? 0 : Math.max(0, helper.getAmount(found)) * 1000 / bucket;
+        return new FluidTarget(type.getBase(found), helper.getDisplayName(found), amount);
     }
 
     private static ItemStack hovered(IJeiRuntime runtime) {

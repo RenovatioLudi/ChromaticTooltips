@@ -69,22 +69,49 @@ final class ItemData {
         return null;
     }
 
+    /** The part of the line that makes it an attribute line, or null. */
+    static TranslatableContents attributeLine(Component line) {
+        final TranslatableContents found = translated(line, "attribute.modifier.");
+        return found != null ? found : translated(line, "neoforge.modifier.");
+    }
+
     /**
-     * One of the game's "+3 Armor" lines as data, or null for any other line. Reading the line keeps the number and
-     * the hiding rules of the version that is running.
+     * An attribute line such as "+3 Armor" as data, or null when it has no number. Reading the line keeps the number
+     * and the hiding rules of the version that is running; percentages are already times 100.
      */
     static ItemStats.Modifier modifier(TranslatableContents contents, ItemStack stack, boolean mainHand) {
-        // attribute.modifier.<plus|take|equals>.<operation>(amount, attribute name)
+        // attribute.modifier.<plus|take|equals>.<operation>(number, name), or NeoForge's
+        // neoforge.modifier.<plus|take>(neoforge.value.<flat|percent>(number), name)
         final String[] key = contents.getKey().split("\\.");
         final Object[] args = contents.getArgs();
 
-        if (key.length != 4 || args.length < 2 || !(args[1] instanceof Component name)) return null;
+        if (key.length < 3 || args.length < 2 || !(args[1] instanceof Component name)) return null;
 
-        final Matcher number = NUMBER.matcher(args[0] instanceof Component value ? value.getString()
-            : String.valueOf(args[0]));
+        Object value = args[0];
+        final int operation;
+
+        if ("neoforge".equals(key[0])) {
+            if (!(value instanceof Component component
+                && component.getContents() instanceof TranslatableContents inner
+                && inner.getArgs().length == 1)) return null;
+
+            if ("neoforge.value.flat".equals(inner.getKey())) {
+                operation = 0;
+            } else if ("neoforge.value.percent".equals(inner.getKey())) {
+                operation = 1;
+            } else {
+                return null;
+            }
+            value = inner.getArgs()[0];
+        } else {
+            if (key.length != 4) return null;
+            operation = key[3].charAt(0) - '0';
+        }
+
+        final Matcher number = NUMBER
+            .matcher(value instanceof Component component ? component.getString() : String.valueOf(value));
         if (!number.find()) return null;
 
-        final int operation = key[3].charAt(0) - '0';
         double amount = Double.parseDouble(number.group());
         if ("take".equals(key[2])) amount = -amount;
 
@@ -92,8 +119,9 @@ final class ItemData {
             ? translation.getKey().substring(translation.getKey().lastIndexOf('.') + 1) : name.getString();
 
         //#if >=1.21.1
-        // 1.20.1 counts Sharpness into the line itself, as 1.7.10 did; later versions leave it out.
-        if (mainHand && operation == 0 && "attack_damage".equals(attribute)) {
+        // 1.20.1 counts Sharpness into the line itself, as 1.7.10 did; later versions leave it out. Only the item's
+        // own damage, the line written with "equals", gets it.
+        if (mainHand && "equals".equals(key[2]) && operation == 0 && "attack_damage".equals(attribute)) {
             final int sharpness = enchantmentLevel(stack, "sharpness");
             if (sharpness > 0) amount += 0.5 * sharpness + 0.5;
         }
@@ -412,8 +440,17 @@ final class ItemData {
             key.getNamespace(),
             "context_int_provider/" + key.getPath() + ".json");
 
+        // Another world can have other data.
+        final Object level = Minecraft.getInstance().level;
+        if (burnTimesLevel.get() != level) {
+            BURN_TIMES.clear();
+            burnTimesLevel = new java.lang.ref.WeakReference<>(level);
+        }
+
         return BURN_TIMES.computeIfAbsent(file, ItemData::readBurnTime);
     }
+
+    private static java.lang.ref.WeakReference<Object> burnTimesLevel = new java.lang.ref.WeakReference<>(null);
 
     private static final java.util.Map<Identifier, Integer> BURN_TIMES = new java.util.HashMap<>();
 

@@ -10,7 +10,7 @@ import gtnhqol.chromatictooltips.core.component.TextComponent;
 /** One row of the stats section: a text line, and for some a small icon with a number (api/ItemStats). */
 public class ItemStats {
 
-    /** An attribute modifier of the item. The operation is 0 to add, 1 or 2 to multiply. */
+    /** An attribute modifier of the item. The operation is 0 to add, 1 or 2 to multiply, with the amount in percent. */
     public record Modifier(String id, String name, double amount, int operation) {}
 
     /** A potion effect the item gives when eaten; the duration is in ticks, negative for endless. */
@@ -112,7 +112,7 @@ public class ItemStats {
     }
 
     private static ItemStats modifier(Modifier modifier) {
-        final double amount = modifier.operation() != 0 ? modifier.amount() * 100 : modifier.amount();
+        final double amount = modifier.amount();
 
         if ("armor".equals(modifier.id()) && modifier.operation() == 0) {
             return valued("armor", amount, amount, order(amount));

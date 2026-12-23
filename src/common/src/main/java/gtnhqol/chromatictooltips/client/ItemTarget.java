@@ -1,5 +1,6 @@
 package gtnhqol.chromatictooltips.client;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -212,7 +213,27 @@ public final class ItemTarget implements TooltipTarget {
 
     @Override
     public boolean sameSubject(TooltipTarget other) {
-        return other instanceof ItemTarget item && ItemStack.isSameItem(this.stack, item.stack);
+        if (!(other instanceof ItemTarget item) || !ItemStack.isSameItem(this.stack, item.stack)) return false;
+
+        // As in the original, wear does not make it another item; what 1.7.10 kept in the damage value does.
+        return this.stack.isDamageableItem() || variant().equals(item.variant());
+    }
+
+    private List<Object> variant() {
+        //#if >=1.21.1
+        return Arrays.asList(
+            this.stack.get(DataComponents.POTION_CONTENTS),
+            this.stack.get(DataComponents.CUSTOM_MODEL_DATA),
+            mapNumber(),
+            this.stack.getDamageValue());
+        //#else
+        final var tag = this.stack.getTag();
+        return Arrays.asList(
+            tag == null ? null : tag.get("Potion"),
+            tag == null ? null : tag.get("CustomModelData"),
+            mapNumber(),
+            this.stack.getDamageValue());
+        //#endif
     }
 
     @Override

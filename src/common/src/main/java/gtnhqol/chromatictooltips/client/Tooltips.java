@@ -205,9 +205,7 @@ public final class Tooltips {
             final String line = legacy(component);
             final String text = plain(line);
             final TranslatableContents header = ItemData.translated(component, "item.modifiers.");
-            final TranslatableContents attribute = inModifiers
-                ? ItemData.translated(component, "attribute.modifier.")
-                : null;
+            final TranslatableContents attribute = inModifiers ? ItemData.attributeLine(component) : null;
             final ItemStats.Modifier modifier = attribute == null ? null
                 : ItemData.modifier(attribute, stack, mainHand);
 
@@ -227,7 +225,13 @@ public final class Tooltips {
                 hidden.add(text);
                 continue;
             }
-            inModifiers = false;
+            // NeoForge lists what a merged line is made of below it, when Shift is held; the line has the total.
+            if (inModifiers && text.startsWith(" \u2507 ")) {
+                hidden.add(text);
+                continue;
+            }
+            // An attribute line without a number stays a line, and the block goes on.
+            if (attribute == null) inModifiers = false;
 
             final ItemData.Enchanted enchantment = find(enchanted, component.getString());
 
