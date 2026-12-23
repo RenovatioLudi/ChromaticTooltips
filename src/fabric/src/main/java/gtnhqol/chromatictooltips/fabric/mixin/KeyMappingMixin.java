@@ -39,12 +39,14 @@ public abstract class KeyMappingMixin {
     @Unique
     private static void chromatictooltips$yield(InputConstants.Key pressed) {
         if (!chromatictooltips$isPageKey(MAP.get(pressed))) return;
+        // The last one found, as the game's own table would hold without the page keys.
+        KeyMapping last = null;
         for (KeyMapping other : ALL.values()) {
             if (!chromatictooltips$isPageKey(other) && ((KeyMappingMixin) (Object) other).key.equals(pressed)) {
-                MAP.put(pressed, other);
-                return;
+                last = other;
             }
         }
+        if (last != null) MAP.put(pressed, last);
     }
 
     @Inject(method = "click", at = @At("HEAD"), require = 0)
