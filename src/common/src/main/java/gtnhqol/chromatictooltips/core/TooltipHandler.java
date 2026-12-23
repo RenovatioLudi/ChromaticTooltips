@@ -86,13 +86,13 @@ public final class TooltipHandler {
             if (tooltipCache.context == null || !request.sameSubjectAs(tooltipCache.request)) {
                 tooltipCache.lastUpdateTime = currentTime;
                 tooltipCache.request = request.copy();
-                tooltipCache.context = createTooltipContext(request, null);
+                tooltipCache.context = createSafely(request, null);
             } else if (tooltipCache.hashCode != currentHash
                 || (currentTime - tooltipCache.lastUpdateTime) > 1_000 / MIN_FPS
                 || !request.equivalentTo(tooltipCache.request)) {
                     tooltipCache.request = request.copy();
                     tooltipCache.lastUpdateTime = currentTime;
-                    tooltipCache.context = createTooltipContext(request, tooltipCache.context);
+                    tooltipCache.context = createSafely(request, tooltipCache.context);
                 }
 
             tooltipCache.hashCode = currentHash;
@@ -101,6 +101,29 @@ public final class TooltipHandler {
 
         lastMousePosition = mouseOf(request);
         renderLastTooltip = true;
+    }
+
+    private static TooltipContext createSafely(TooltipRequest request, TooltipContext previousContext) {
+        try {
+            return createTooltipContext(request, previousContext);
+        } catch (RuntimeException | StackOverflowError | LinkageError e) {
+            recover("build", e);
+            return null;
+        }
+    }
+
+    private static final java.util.Set<String> reportedFailures = new java.util.HashSet<>();
+
+    /** A bad theme or another mod must not take the game down from inside a frame. */
+    private static void recover(String step, Throwable e) {
+        TooltipFontContext.reset();
+        gtnhqol.chromatictooltips.core.component.SectionComponent.resetSpacing();
+        Env.canvas.unwind();
+
+        final String message = "Could not " + step + " the tooltip: " + e;
+        if (reportedFailures.size() < 20 && reportedFailures.add(message)) {
+            Env.warn.accept(message);
+        }
     }
 
     private static boolean handleTooltipShowDelay(TooltipRequest request, long currentTime) {
@@ -274,7 +297,11 @@ public final class TooltipHandler {
                 hoverStartTime = -1;
             }
         } else if (renderLastTooltip) {
-            tooltipCache.context.drawAtMousePosition(lastMousePosition[0], lastMousePosition[1]);
+            try {
+                tooltipCache.context.drawAtMousePosition(lastMousePosition[0], lastMousePosition[1]);
+            } catch (RuntimeException | StackOverflowError | LinkageError e) {
+                recover("draw", e);
+            }
             renderLastTooltip = false;
         } else {
             tooltipCache.reset();
@@ -284,11 +311,21 @@ public final class TooltipHandler {
     }
 
     public static boolean nextTooltipPage() {
-        return tooltipCache.context != null && tooltipCache.context.nextTooltipPage();
+        try {
+            return tooltipCache.context != null && tooltipCache.context.nextTooltipPage();
+        } catch (RuntimeException | StackOverflowError | LinkageError e) {
+            recover("page", e);
+            return false;
+        }
     }
 
     public static boolean previousTooltipPage() {
-        return tooltipCache.context != null && tooltipCache.context.previousTooltipPage();
+        try {
+            return tooltipCache.context != null && tooltipCache.context.previousTooltipPage();
+        } catch (RuntimeException | StackOverflowError | LinkageError e) {
+            recover("page", e);
+            return false;
+        }
     }
 
     public static TooltipModifier activeModifier() {

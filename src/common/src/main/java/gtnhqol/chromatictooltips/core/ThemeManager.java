@@ -14,7 +14,7 @@ public class ThemeManager {
     /** One resource pack's view of assets/chromatictooltips/. */
     public interface Pack {
 
-        /** The mod's own assets. */
+        /** Assets shipped inside a mod's jar (this mod's or an add-on's), not a resource pack the player chose. */
         boolean builtin();
 
         boolean has(String file);
@@ -137,7 +137,7 @@ public class ThemeManager {
         if (json != null) {
             try {
                 parseStyle(json, context);
-            } catch (Exception e) {
+            } catch (Exception | StackOverflowError e) {
                 Env.warn.accept("Failed to load '" + file + "': " + e);
             }
         }

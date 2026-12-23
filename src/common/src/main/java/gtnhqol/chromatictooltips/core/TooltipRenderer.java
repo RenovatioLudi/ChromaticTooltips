@@ -126,11 +126,25 @@ public class TooltipRenderer {
     }
 
     public SectionBox getSectionBox(String path) {
-        return this.sectionBoxCache.computeIfAbsent(path, p -> new SectionBox(this.tooltipStyle.getAsStyle(p)));
+        return this.sectionBoxCache.computeIfAbsent(path, p -> {
+            try {
+                return new SectionBox(this.tooltipStyle.getAsStyle(p));
+            } catch (RuntimeException | StackOverflowError e) {
+                Env.warn.accept("Ignoring the broken style '" + p + "': " + e);
+                return new SectionBox(new TooltipStyle());
+            }
+        });
     }
 
     public SpaceComponent getSpacing(String path) {
-        return this.spacingCache.computeIfAbsent(path, p -> new SpaceComponent(this.tooltipStyle.getAsStyle(p)));
+        return this.spacingCache.computeIfAbsent(path, p -> {
+            try {
+                return new SpaceComponent(this.tooltipStyle.getAsStyle(p));
+            } catch (RuntimeException | StackOverflowError e) {
+                Env.warn.accept("Ignoring the broken style '" + p + "': " + e);
+                return new SpaceComponent(new TooltipStyle());
+            }
+        });
     }
 
     protected List<ITooltipComponent> prepareComponents(List<SectionComponent> components) {

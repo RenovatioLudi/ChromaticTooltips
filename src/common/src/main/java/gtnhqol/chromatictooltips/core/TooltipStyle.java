@@ -174,7 +174,7 @@ public class TooltipStyle {
                 return ColorExpression.parse(str);
             }
             return ColorValue.constant(parseInt(element));
-        } catch (Exception e) {
+        } catch (Exception | StackOverflowError e) {
             Env.warn.accept("Invalid color at '" + path + "': " + e.getMessage());
             return fallback;
         }

@@ -10,6 +10,10 @@ public class SectionComponent extends SectionBox {
 
     protected static int parentSectionSpacing = 0;
 
+    public static void resetSpacing() {
+        parentSectionSpacing = 0;
+    }
+
     protected List<ITooltipComponent> components = new ArrayList<>();
     protected ITooltipComponent pendingComponent = null;
     protected String sectionId = null;

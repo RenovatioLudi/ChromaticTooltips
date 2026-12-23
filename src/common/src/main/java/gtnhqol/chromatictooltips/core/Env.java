@@ -12,7 +12,7 @@ public final class Env {
     public interface Font {
         int stringWidth(String text);
 
-        /** Word wrap keeping formatting codes across lines. */
+        /** Word wrap keeping formatting codes across lines. Each line must take at least one character, at any width. */
         List<String> wrap(String text, int width);
     }
 
@@ -40,6 +40,9 @@ public final class Env {
         void scale(double x, double y);
 
         void rotate(double degrees);
+
+        /** Closes every push still open, after a tooltip failed halfway through drawing. */
+        default void unwind() {}
     }
 
     public interface Screen {

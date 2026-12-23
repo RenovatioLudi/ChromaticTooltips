@@ -122,6 +122,11 @@ public class TooltipFontContext {
         return ColorValue.map(color, argb -> ((argb & 0x00FFFFFF) & 16579836) >> 2);
     }
 
+    /** Drops any style left pushed by a tooltip that failed halfway. */
+    static void reset() {
+        activeContext = null;
+    }
+
     protected static Context context() {
         if (TooltipFontContext.activeContext == null) {
             TooltipFontContext.activeContext = new Context(VANILLA_COLORS, false, new int[0], new boolean[0], true, 6);
@@ -177,7 +182,7 @@ public class TooltipFontContext {
     }
 
     public static List<String> listFormattedStringToWidth(String text, int maxWidth) {
-        return Env.font.wrap(text, maxWidth);
+        return Env.font.wrap(text, Math.max(1, maxWidth));
     }
 
     public static void drawString(String text, int x, int y) {

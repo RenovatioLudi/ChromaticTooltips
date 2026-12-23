@@ -34,6 +34,8 @@ public class Parser {
                 this.root.add("styles", styles);
             }
 
+            this.expandedElements = 0;
+
             for (JsonElement styleElement : prepareJsonObject(this.root.get("styles"), new JsonObject())
                 .getAsJsonArray()) {
                 if (styleElement.isJsonObject()) {
@@ -59,7 +61,14 @@ public class Parser {
         return obj == null ? JsonNull.INSTANCE : obj;
     }
 
+    private static final int MAX_EXPANDED_ELEMENTS = 200_000;
+    private int expandedElements = 0;
+
     protected JsonElement prepareJsonObject(JsonElement element, JsonObject params) {
+        if (++this.expandedElements > MAX_EXPANDED_ELEMENTS) {
+            throw new IllegalStateException("Theme references expand too far");
+        }
+
         if (element.isJsonObject()) {
             final JsonObject object = element.getAsJsonObject();
             JsonObject result = new JsonObject();

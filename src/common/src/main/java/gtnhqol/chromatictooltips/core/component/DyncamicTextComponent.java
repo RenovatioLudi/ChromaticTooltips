@@ -13,6 +13,7 @@ public class DyncamicTextComponent implements ITooltipComponent {
     protected final Supplier<String> handler;
     protected int maxWidth = Integer.MAX_VALUE;
     protected int lineIndex = 0;
+    protected int endIndex = Integer.MAX_VALUE;
     protected int spacing = 2;
 
     protected DyncamicTextComponent(Supplier<String> handler, int lineIndex, int maxWidth, int spacing) {
@@ -20,6 +21,11 @@ public class DyncamicTextComponent implements ITooltipComponent {
         this.maxWidth = maxWidth;
         this.lineIndex = lineIndex;
         this.spacing = spacing;
+    }
+
+    private DyncamicTextComponent(Supplier<String> handler, int lineIndex, int endIndex, int maxWidth, int spacing) {
+        this(handler, lineIndex, maxWidth, spacing);
+        this.endIndex = endIndex;
     }
 
     public DyncamicTextComponent(Supplier<String> handler, int spacing) {
@@ -43,7 +49,8 @@ public class DyncamicTextComponent implements ITooltipComponent {
 
     @Override
     public int getHeight() {
-        return generateLines(this.maxWidth).size() * TooltipFontContext.getFontHeight() - this.spacing;
+        final int count = Math.min(this.endIndex, generateLines(this.maxWidth).size()) - this.lineIndex;
+        return Math.max(0, count) * TooltipFontContext.getFontHeight() - this.spacing;
     }
 
     @Override
@@ -70,13 +77,17 @@ public class DyncamicTextComponent implements ITooltipComponent {
     public ITooltipComponent[] paginate(TooltipContext context, int maxWidth, int maxHeight) {
         final int linesPerPage = Math.max(1, maxHeight / TooltipFontContext.getFontHeight());
         final List<String> lines = generateLines(maxWidth);
+        final int end = this.lineIndex + Math.min(linesPerPage, lines.size() - this.lineIndex);
 
-        if (linesPerPage >= lines.size()) {
-            return new ITooltipComponent[] { new DyncamicTextComponent(this.handler, 0, maxWidth, this.spacing) };
+        if (end >= lines.size()) {
+            return new ITooltipComponent[] {
+                new DyncamicTextComponent(this.handler, this.lineIndex, maxWidth, this.spacing) };
         }
 
-        return new ITooltipComponent[] { new DyncamicTextComponent(this.handler, 0, maxWidth, this.spacing),
-            new DyncamicTextComponent(this.handler, linesPerPage, maxWidth, this.spacing) };
+        // The original restarts both halves at the first line, which never ends once the text is longer than a page.
+        return new ITooltipComponent[] {
+            new DyncamicTextComponent(this.handler, this.lineIndex, end, maxWidth, this.spacing),
+            new DyncamicTextComponent(this.handler, end, maxWidth, this.spacing) };
     }
 
     @Override
@@ -84,7 +95,7 @@ public class DyncamicTextComponent implements ITooltipComponent {
         final int lineHeight = TooltipFontContext.getFontHeight();
         final List<String> lines = generateLines(this.maxWidth);
 
-        for (int i = this.lineIndex; i < lines.size(); i++) {
+        for (int i = this.lineIndex; i < Math.min(this.endIndex, lines.size()); i++) {
             TooltipFontContext
                 .drawString(TextUtil.applyBaseColorIfAbsent(lines.get(i), TextUtil.BASE_COLOR), x, y);
             y += lineHeight;

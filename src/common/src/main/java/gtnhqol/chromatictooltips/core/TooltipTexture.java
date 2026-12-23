@@ -356,6 +356,8 @@ public class TooltipTexture {
         return result;
     }
 
+    private static final int MAX_TILES = 1024;
+
     protected int getRepeatCount(Repeat repeat, double texSize, double screenSize) {
         double repeatCount = (screenSize + repeat.gap) / (texSize + repeat.gap);
 
@@ -365,7 +367,8 @@ public class TooltipTexture {
             repeatCount = Math.ceil(repeatCount);
         }
 
-        return (int) Math.max(1, Math.min(repeatCount, repeat.limit));
+        // A zero-sized tile with a zero or negative gap asks for endless copies, which runs out of memory.
+        return (int) Math.max(1, Math.min(Math.min(repeatCount, repeat.limit), MAX_TILES));
     }
 
     protected double[][] calculateTextureRepeat(double screenSize, double texSize, Repeat repeat, TooltipAlign align) {

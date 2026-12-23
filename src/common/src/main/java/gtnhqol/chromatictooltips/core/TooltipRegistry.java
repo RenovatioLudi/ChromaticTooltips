@@ -74,6 +74,8 @@ public final class TooltipRegistry {
 
     public static Map.Entry<Matcher, LineConverter> getLineConverter(String line) {
         for (Map.Entry<Pattern, LineConverter> entry : lineConverters) {
+            final Pattern pattern = entry.getKey();
+            if (line.length() > MAX_DIVIDER_LENGTH && (pattern == DIVIDER || pattern == DIVIDER_TEXT)) continue;
             final Matcher matcher = entry.getKey().matcher(line);
             if (matcher.matches()) {
                 return new AbstractMap.SimpleEntry<>(matcher, entry.getValue());
@@ -88,11 +90,16 @@ public final class TooltipRegistry {
     private static final String COLOR = "§([0-9a-f]|#[0-9a-f]{6})";
 
     private static final Pattern MODIFIER = Pattern.compile("^§!(alt|ctrl|shift)$", Pattern.CASE_INSENSITIVE);
+    // The title may not start or end with a space, so a line full of spaces cannot freeze the matcher. The second
+    // branch is the blank title the original gets from three or more spaces.
     private static final Pattern DIVIDER_TEXT = Pattern.compile(
-        "^(\\s*)" + CODES + COLOR + CODES + "-{2,}(?:§r)?\\s+(.+?)\\s+" + CODES + "-{2,}(?:§r)?$",
+        "^(\\s*+)" + CODES + COLOR + CODES + "-{2,}(?:§r)?(?:\\s++(.+?)(?<!\\s)\\s++|\\s(?=\\s{2})(\\s)\\s++)" + CODES
+            + "-{2,}(?:§r)?$",
         Pattern.CASE_INSENSITIVE);
     private static final Pattern DIVIDER = Pattern
-        .compile("^(\\s*)" + CODES + COLOR + CODES + "-{3,}(?:§r)?$", Pattern.CASE_INSENSITIVE);
+        .compile("^(\\s*+)" + CODES + COLOR + CODES + "-{3,}(?:§r)?$", Pattern.CASE_INSENSITIVE);
+    /** Longer lines are never dividers; the patterns above recurse once per color code. */
+    private static final int MAX_DIVIDER_LENGTH = 1024;
 
     static {
         addLineConverter(MODIFIER, (matcher, context) -> {
@@ -112,7 +119,7 @@ public final class TooltipRegistry {
                 style.getAsInt("height", 10),
                 marginLeft,
                 color,
-                matcher.group(3));
+                matcher.group(3) != null ? matcher.group(3) : matcher.group(4));
         });
         addLineConverter(DIVIDER, (matcher, context) -> new DividerComponent(
             context.getRenderer().getSpacing("divider"),
