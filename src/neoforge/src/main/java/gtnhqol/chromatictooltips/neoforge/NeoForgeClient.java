@@ -138,10 +138,19 @@ public final class NeoForgeClient implements ChromaticTooltips.Platform {
     //#if >=26.1.2
     @Override
     public int modelTint(net.minecraft.world.level.material.Fluid fluid, net.minecraft.client.color.block.BlockTintSource source) {
-        // A fluid with no block in the world is only known by its stack.
-        return source instanceof net.neoforged.neoforge.client.fluid.FluidTintSource tint
-                ? tint.colorAsStack(new net.neoforged.neoforge.fluids.FluidStack(fluid, 1000))
-                : source.color(fluid.defaultFluidState().createLegacyBlock());
+        // A fluid with no block in the world is only known by its stack. NeoForge changed the
+        // parameter type of colorAsStack between 26.4 builds, so it is looked up by name.
+        if (source instanceof net.neoforged.neoforge.client.fluid.FluidTintSource tint) {
+            for (var method : net.neoforged.neoforge.client.fluid.FluidTintSource.class.getMethods()) {
+                if (!method.getName().equals("colorAsStack") || method.getParameterCount() != 1) continue;
+                try {
+                    return (int) method.invoke(tint, new net.neoforged.neoforge.fluids.FluidStack(fluid, 1000));
+                } catch (ReflectiveOperationException e) {
+                    break;
+                }
+            }
+        }
+        return source.color(fluid.defaultFluidState().createLegacyBlock());
     }
 
     //#endif
