@@ -278,6 +278,19 @@ public final class McCanvas implements Env.Canvas {
             //#else
             this.graphics.item(item.stack(), 0, 0);
             //#endif
+        } else if (target instanceof FluidTarget fluid) {
+            final ItemPalette.FluidLook look = ItemPalette.fluidLook(fluid.fluid());
+            if (look.sprite() == null) return;
+            //#if <=1.21.1
+            final int tint = look.tint();
+            this.graphics.blit(0, 0, 0, 16, 16, look.sprite(), (tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F,
+                (tint & 255) / 255F, 1F);
+            this.graphics.flush();
+            //#elif >=26.4
+            this.graphics.blitSprite(GuiPipeline.TEXTURED, look.sprite(), 0, 0, 16, 16, 0xFF000000 | look.tint());
+            //#else
+            this.graphics.blitSprite(RenderPipelines.GUI_TEXTURED, look.sprite(), 0, 0, 16, 16, 0xFF000000 | look.tint());
+            //#endif
         }
     }
 

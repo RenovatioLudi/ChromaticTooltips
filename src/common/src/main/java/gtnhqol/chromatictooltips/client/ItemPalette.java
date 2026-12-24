@@ -18,6 +18,11 @@ import gtnhqol.chromatictooltips.core.color.ItemColors;
 import gtnhqol.chromatictooltips.core.color.PngPixels;
 import gtnhqol.chromatictooltips.core.color.TooltipPalette;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+//#if <=1.21.1
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.InventoryMenu;
+//#endif
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.RandomSource;
@@ -68,9 +73,10 @@ public final class ItemPalette {
         return CACHE.computeIfAbsent(flat + " " + layers, key -> read(new ArrayList<>(layers), flat));
     }
 
-    /** The colors of the still texture the game draws the fluid with. */
-    static Supplier<TooltipPalette> fluid(Fluid fluid) {
-        final String id = BuiltInRegistries.FLUID.getKey(fluid).toString();
+    /** The still texture the game draws a fluid with, its sprite (null when there is none) and its tint. */
+    record FluidLook(String texture, TextureAtlasSprite sprite, int tint) {}
+
+    static FluidLook fluidLook(Fluid fluid) {
         //#if >=26.1.2
         final var model = Minecraft.getInstance()
             .getModelManager()
@@ -80,11 +86,23 @@ public final class ItemPalette {
         final int color = source == null ? -1 : ChromaticTooltips.platform().modelTint(fluid, source);
         // Water answers "none" here, as its color depends on the biome.
         final int tint = color == -1 ? ChromaticTooltips.platform().fluidTint(fluid) : color & 0xFFFFFF;
-        final String texture = model.stillMaterial().sprite().contents().name().toString();
+        final TextureAtlasSprite sprite = model.stillMaterial().sprite();
+        return new FluidLook(sprite.contents().name().toString(), sprite, tint);
         //#else
         final int tint = ChromaticTooltips.platform().fluidTint(fluid);
         final String texture = ChromaticTooltips.platform().fluidTexture(fluid);
+        final TextureAtlasSprite sprite = texture == null ? null
+            : Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(ResourceLocation.tryParse(texture));
+        return new FluidLook(texture, sprite, tint);
         //#endif
+    }
+
+    /** The colors of the still texture the game draws the fluid with. */
+    static Supplier<TooltipPalette> fluid(Fluid fluid) {
+        final String id = BuiltInRegistries.FLUID.getKey(fluid).toString();
+        final FluidLook look = fluidLook(fluid);
+        final int tint = look.tint();
+        final String texture = look.texture();
 
         return CACHE.computeIfAbsent("fluid " + id + " " + texture + " " + tint, key -> {
             final int colon = id.indexOf(':');

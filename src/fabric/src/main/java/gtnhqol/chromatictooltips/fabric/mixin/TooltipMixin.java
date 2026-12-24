@@ -4,6 +4,7 @@ import java.util.List;
 
 import gtnhqol.chromatictooltips.fabric.FabricTooltips;
 import net.minecraft.client.gui.Font;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 //#if <=1.21.1
@@ -44,4 +45,24 @@ public class TooltipMixin {
     //#endif
         if (FabricTooltips.intercept(parts)) ci.cancel();
     }
+
+    //#if <=1.21.1
+    @Inject(method = "renderTooltip(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V",
+            at = @At("HEAD"))
+    //#else
+    @Inject(method = "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V",
+            at = @At("HEAD"))
+    //#endif
+    private void chromatictooltips$stack(Font font, ItemStack stack, int x, int y, CallbackInfo ci) {
+        FabricTooltips.given(stack);
+    }
+    //#if >=26.4
+
+    @Inject(method = "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;"
+            + "Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;II)V", at = @At("HEAD"))
+    private void chromatictooltips$placedStack(Font font, ItemStack stack, ClientTooltipPositioner positioner, int x,
+            int y, CallbackInfo ci) {
+        FabricTooltips.given(stack);
+    }
+    //#endif
 }

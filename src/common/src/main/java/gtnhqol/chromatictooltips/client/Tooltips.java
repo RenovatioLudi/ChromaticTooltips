@@ -76,6 +76,17 @@ public final class Tooltips {
         }
     }
 
+    /** Whether the first line is the name of the stack. */
+    public static boolean names(List<ClientTooltipComponent> parts, ItemStack stack) {
+        if (parts.isEmpty() || stack.isEmpty()) return false;
+
+        try {
+            return isName(legacyOf(parts.get(0)), stack, Screen.getTooltipFromItem(Minecraft.getInstance(), stack));
+        } catch (Exception | StackOverflowError | LinkageError e) {
+            return false;
+        }
+    }
+
     /** Called after the screen was drawn. */
     public static void endFrame() {
         leftToGame = false;
