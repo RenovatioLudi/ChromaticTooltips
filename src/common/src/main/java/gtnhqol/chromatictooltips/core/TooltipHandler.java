@@ -130,16 +130,20 @@ public final class TooltipHandler {
 
     private static final java.util.Set<String> reportedFailures = new java.util.HashSet<>();
 
+    /** A tooltip is rebuilt many times a second, so each failure is logged once, and only so many of them. */
+    private static void report(String message) {
+        if (reportedFailures.size() < 20 && reportedFailures.add(message)) {
+            Env.warn.accept(message);
+        }
+    }
+
     /** A bad theme or another mod must not take the game down from inside a frame. */
     private static void recover(String step, Throwable e) {
         TooltipFontContext.reset();
         gtnhqol.chromatictooltips.core.component.SectionComponent.resetSpacing();
         Env.canvas.unwind();
 
-        final String message = "Could not " + step + " the tooltip: " + e;
-        if (reportedFailures.size() < 20 && reportedFailures.add(message)) {
-            Env.warn.accept(message);
-        }
+        report("Could not " + step + " the tooltip: " + e);
     }
 
     private static boolean handleTooltipShowDelay(TooltipRequest request, long currentTime) {
@@ -296,7 +300,7 @@ public final class TooltipHandler {
         try {
             return enricher.build(context);
         } catch (Exception | LinkageError e) {
-            Env.warn.accept("Error building tooltip enricher '" + enricher.sectionId() + "': " + e);
+            report("Error building tooltip enricher '" + enricher.sectionId() + "': " + e);
             return null;
         }
     }

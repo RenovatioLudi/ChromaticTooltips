@@ -64,6 +64,10 @@ public final class Tooltips {
         if (screen() == null || parts.isEmpty() || McCanvas.INSTANCE.isDrawing() || leftToGame) return false;
 
         try {
+            if (rightToLeft(parts)) {
+                leftToGame = true;
+                return false;
+            }
             leftToGame = !TooltipHandler.drawHoveringText(request(parts, stack, verify));
             return !leftToGame;
         } catch (Exception | StackOverflowError | LinkageError e) {
@@ -72,6 +76,35 @@ public final class Tooltips {
                 ChromaticTooltips.LOGGER.error("Cannot restyle a tooltip, leaving it as it is", e);
             }
             leftToGame = true;
+            return false;
+        }
+    }
+
+    private static final String ICEBERG = "com.anthonyhilyard.iceberg.util.Tooltips";
+    private static final boolean HAS_ICEBERG = hasClass(ICEBERG);
+
+    /**
+     * Whether Iceberg is measuring or drawing this tooltip for another mod, as it does for Equipment Compare's items side
+     * by side. Their boxes are measured for the game's look, and restyled only one of them would be left.
+     */
+    public static boolean laidOutElsewhere() {
+        if (!HAS_ICEBERG) return false;
+
+        final String method = StackWalker.getInstance().walk(frames -> frames.limit(40)
+            .filter(frame -> frame.getClassName().equals(ICEBERG)).map(StackWalker.StackFrame::getMethodName)
+            .findFirst().orElse(null));
+        if (method == null) return false;
+
+        // The comparisons are drawn in one go, the hovered item with them. Measuring alone draws nothing.
+        if (!method.equals("calculateRect")) leftToGame = true;
+        return true;
+    }
+
+    private static boolean hasClass(String name) {
+        try {
+            Class.forName(name, false, Tooltips.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError e) {
             return false;
         }
     }
@@ -85,6 +118,23 @@ public final class Tooltips {
         } catch (Exception | StackOverflowError | LinkageError e) {
             return false;
         }
+    }
+
+    /**
+     * The game hands over lines already in the order they are drawn in, and drawing such a line again would turn
+     * Hebrew or Arabic around, so these tooltips are left to the game.
+     */
+    private static boolean rightToLeft(List<ClientTooltipComponent> parts) throws ReflectiveOperationException {
+        for (ClientTooltipComponent part : parts) {
+            final String text = legacyOf(part);
+
+            if (text != null && text.codePoints().map(Character::getDirectionality).anyMatch(
+                direction -> direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT
+                    || direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Called after the screen was drawn. */
@@ -194,7 +244,9 @@ public final class Tooltips {
      * section off leaves no mod name at all.
      */
     private static void removeModName(List<Object> lines, String modName) {
-        lines.removeIf(line -> line instanceof String text && plain(text).equals(modName));
+        // The creative search's tab line can spell the same and stays: it is blue, where a recipe viewer's is italic.
+        lines.removeIf(line -> line instanceof String text && plain(text).equals(modName)
+            && (text.contains("§o") || !text.contains("§9")));
     }
 
     /**

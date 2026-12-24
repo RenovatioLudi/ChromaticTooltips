@@ -2,6 +2,7 @@ package gtnhqol.chromatictooltips.fabric.mixin;
 
 import java.util.List;
 
+import gtnhqol.chromatictooltips.client.Tooltips;
 import gtnhqol.chromatictooltips.fabric.FabricTooltips;
 import net.minecraft.client.gui.Font;
 import net.minecraft.world.item.ItemStack;
@@ -18,11 +19,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Every vanilla and mod tooltip ends in this method. */
+/**
+ * Every vanilla and mod tooltip ends in this method. The priority puts this after mods that draw the tooltip themselves
+ * from its start, such as Equipment Compare (1002).
+ */
 //#if <=1.21.1
-@Mixin(GuiGraphics.class)
+@Mixin(value = GuiGraphics.class, priority = 1100)
 //#else
-@Mixin(GuiGraphicsExtractor.class)
+@Mixin(value = GuiGraphicsExtractor.class, priority = 1100)
 //#endif
 public class TooltipMixin {
 
@@ -43,7 +47,7 @@ public class TooltipMixin {
     private void chromatictooltips$tooltip(Font font, List<ClientTooltipComponent> parts, int x, int y,
             ClientTooltipPositioner positioner, Identifier style, int extra, CallbackInfo ci) {
     //#endif
-        if (FabricTooltips.intercept(parts)) ci.cancel();
+        if (!Tooltips.laidOutElsewhere() && FabricTooltips.intercept(parts)) ci.cancel();
     }
 
     //#if <=1.21.1

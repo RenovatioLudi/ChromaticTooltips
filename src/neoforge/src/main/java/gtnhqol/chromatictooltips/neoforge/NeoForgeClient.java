@@ -92,7 +92,10 @@ public final class NeoForgeClient implements ChromaticTooltips.Platform {
                 e -> Gathered.remember(e.getTooltipElements()));
         // Last, so that the lines other mods add are all there.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, RenderTooltipEvent.Pre.class, e -> {
-            if (Tooltips.intercept(e.getComponents(), e.getItemStack(), false)) e.setCanceled(true);
+            if (!Tooltips.laidOutElsewhere()
+                    && Tooltips.intercept(e.getComponents(), e.getItemStack(), false)) {
+                e.setCanceled(true);
+            }
         });
         // Last, so that other mods' overlays are under the tooltip. With layered screens only the top one draws.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ScreenEvent.Render.Post.class, e -> {

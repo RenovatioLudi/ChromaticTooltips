@@ -34,6 +34,7 @@ release.
   damage on 1.20.1 only.
 - The patches ChromaticTooltipsCompat makes for 1.7.10 mods are not included.
 - Items in recipe screens are read through JEI's API instead of GTNH's NotEnoughItems.
+- Tooltips with Hebrew or Arabic text keep the game's own look, and so do Equipment Compare's side by side ones.
 
 ## Building
 
