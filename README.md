@@ -1,5 +1,7 @@
 # Chromatic Tooltips
 
+[![CurseForge downloads](https://cf.way2muchnoise.eu/1899399.svg)](https://www.curseforge.com/minecraft/mc-mods/chromatictooltips-modern)
+
 A port of GTNH's ChromaticTooltips to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4
 (NeoForge, Fabric). It redraws item and fluid tooltips, and resource packs can restyle them. It is a client mod, so
 servers don't need it.
