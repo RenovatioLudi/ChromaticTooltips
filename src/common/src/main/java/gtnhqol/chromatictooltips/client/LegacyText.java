@@ -117,7 +117,7 @@ public final class LegacyText {
     }
 
     /** The color first: a color code clears the formats before it. */
-    private static String codesOf(Style style) {
+    static String codesOf(Style style) {
         final StringBuilder codes = new StringBuilder();
         final TextColor color = style.getColor();
 

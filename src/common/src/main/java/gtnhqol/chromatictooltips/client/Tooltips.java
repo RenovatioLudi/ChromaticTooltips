@@ -195,7 +195,12 @@ public final class Tooltips {
 
     private static String legacy(FormattedText text) {
         final String line = LegacyText.fromText(text);
-        return line != null ? line : text instanceof Component component ? component.getString() : "";
+        final Component component = text instanceof Component c ? c : null;
+        if (component == null) return line != null ? line : "";
+        if (line == null) return component.getString();
+        // An empty line with a style of its own, such as a blank lore line, keeps its codes: GTNH gives it a whole
+        // row, and only a bare "" the small gap between paragraphs.
+        return line.isEmpty() ? LegacyText.codesOf(component.getStyle()) : line;
     }
 
     /** The letters of a line, whatever its font; null for a picture. */
