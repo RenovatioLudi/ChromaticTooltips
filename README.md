@@ -2,7 +2,7 @@
 
 [![CurseForge downloads](https://cf.way2muchnoise.eu/1899399.svg)](https://www.curseforge.com/minecraft/mc-mods/chromatictooltips-modern)
 
-A port of GTNH's ChromaticTooltips to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4
+A port of ChromaticTooltips to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4
 (NeoForge, Fabric). It redraws item and fluid tooltips, and resource packs can restyle them. It is a client mod, so
 servers don't need it.
 
@@ -28,14 +28,14 @@ With NEI Rewrite, tooltips in containers are restyled. Tooltips over NEI's panel
 and so does the slot tooltip while Alt is held. This needs a change in NEI Rewrite that is planned for a later
 release.
 
-## Differences from GTNH's ChromaticTooltips
+## Differences from ChromaticTooltips
 
 - It runs on modern Minecraft. The original is for 1.7.10.
 - Item tags stand in for the ore dictionary.
 - Attack damage and other attributes are the numbers your Minecraft version shows, so Sharpness counts into attack
   damage on 1.20.1 only.
 - The patches ChromaticTooltipsCompat makes for 1.7.10 mods are not included.
-- Items in recipe screens are read through JEI's API instead of GTNH's NotEnoughItems.
+- Items in recipe screens are read through JEI's API instead of NotEnoughItems.
 - Tooltips with Hebrew or Arabic text keep the game's own look, and so do Equipment Compare's side by side ones.
 
 ## Building
